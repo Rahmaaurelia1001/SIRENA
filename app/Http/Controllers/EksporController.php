@@ -43,12 +43,13 @@ class EksporController extends Controller
         return Inertia::render('Laporan/Index', [
             'ta' => $ta?->only('tahun'),
             'jenisLaporan' => LaporanBuilder::JENIS,
+            'levelList' => LaporanBuilder::LEVEL,
             'sumberList' => $d->sumberList(),
             'units' => $units,
             'bidang' => $bidang,
-            'kode' => $d->kode->whereIn('level', ['kegiatan', 'kro', 'ro', 'komponen', 'sub_komponen'])
+            'kode' => $d->kode->whereIn('level', ['program', 'kegiatan', 'kro', 'ro', 'komponen', 'sub_komponen'])
                 ->when($terlihat !== null, fn ($c) => $c->filter(fn ($k) => $k->level !== 'sub_komponen' || in_array($k->unit_id, $terlihat)))
-                ->map(fn ($k) => ['id' => $k->id, 'level' => $k->level, 'kode' => $k->kode, 'uraian' => $k->uraian])->values(),
+                ->sortBy('urutan')->map(fn ($k) => ['id' => $k->id, 'parent_id' => $k->parent_id, 'level' => $k->level, 'kode' => $k->kode, 'uraian' => $k->uraian])->values(),
             'akuns' => $d->akun->where('is_active', true)->sortBy('kode')->map(fn ($a) => ['id' => $a->id, 'kode' => $a->kode, 'uraian' => $a->uraian])->values(),
             'jenisBelanja' => $d->jenis->map(fn ($j) => ['id' => $j->id, 'nama' => $j->nama])->values(),
             'sumberDana' => $d->sd->map(fn ($k, $id) => ['id' => $id, 'kode' => $k])->values(),
@@ -68,10 +69,11 @@ class EksporController extends Controller
             'akun' => ['array'], 'akun.*' => ['integer'],
             'jenis_belanja' => ['array'], 'jenis_belanja.*' => ['integer'],
             'sd' => ['array'], 'sd.*' => ['integer'],
+            'level' => ['nullable', 'in:'.implode(',', array_keys(LaporanBuilder::LEVEL))],
         ]);
         $ta = TahunAnggaran::current();
         $d = new LaporanData($ta);
-        $f = ['unit' => $v['unit'] ?? [], 'bidang' => $v['bidang'] ?? null, 'kode' => $v['kode'] ?? null, 'akun' => $v['akun'] ?? [], 'jenis' => $v['jenis_belanja'] ?? [], 'sd' => $v['sd'] ?? []];
+        $f = ['unit' => $v['unit'] ?? [], 'bidang' => $v['bidang'] ?? null, 'kode' => $v['kode'] ?? null, 'akun' => $v['akun'] ?? [], 'jenis' => $v['jenis_belanja'] ?? [], 'sd' => $v['sd'] ?? [], 'level' => $v['level'] ?? 'item'];
         $terlihat = $this->unitTerlihat($request->user());
 
         return [$d, $v['jenis'], $v['sumber'], $f, $terlihat, $ta];

@@ -24,12 +24,31 @@ class LaporanBuilder
 
     private const LEVEL_GAYA = ['program' => 'judul0', 'kegiatan' => 'judul1', 'kro' => 'judul2', 'ro' => 'judul3', 'komponen' => 'judul4', 'sub_komponen' => 'judul5'];
 
+    /** Kedalaman rincian laporan pohon, seperti "Pilih Level" di SAKTI. */
+    public const LEVEL = [
+        'program' => 'Program', 'kegiatan' => 'Kegiatan', 'kro' => 'KRO (Output)', 'ro' => 'RO (Sub Output)',
+        'komponen' => 'Komponen', 'sub_komponen' => 'Sub Komponen', 'akun' => 'Akun', 'item' => 'Detil (sampai item)',
+    ];
+
+    private string $level = 'item';
+
     public function __construct(private LaporanData $d) {}
+
+    private function tampil(string $level): bool
+    {
+        $urut = array_keys(self::LEVEL);
+
+        return array_search($level, $urut, true) <= array_search($this->level, $urut, true);
+    }
 
     /** @return Tabel[] */
     public function susun(string $jenis, string $sumber, array $f, ?array $unitTerlihat): array
     {
+        $this->level = isset(self::LEVEL[$f['level'] ?? '']) ? $f['level'] : 'item';
         $ket = $this->d->keterangan($sumber, $f);
+        if ($this->level !== 'item') {
+            $ket[] = 'Level: '.self::LEVEL[$this->level];
+        }
         $label = self::JENIS[$jenis] ?? abort(422);
 
         return match ($jenis) {
@@ -88,17 +107,22 @@ class LaporanBuilder
         $sudah = [];
         foreach ($bySub as $subId => $g) {
             foreach ($this->d->jalur($subId) as $n) {
-                if (isset($sudah[$n->id])) {
+                if (isset($sudah[$n->id]) || ! $this->tampil($n->level)) {
                     continue;
                 }
                 $sudah[$n->id] = true;
                 $extra = $n->level === 'sub_komponen' ? ['unit' => $this->d->unit[$n->unit_id]->kode ?? null] : [];
                 $t->baris($barisSimpul($n->kode, $n->uraian, $total[$n->id], self::LEVEL_GAYA[$n->level], $extra, $isi[$n->id]), self::LEVEL_GAYA[$n->level]);
             }
+            if (! $this->tampil('akun')) {
+                continue;
+            }
             foreach ($g->groupBy('akun_id') as $akunId => $ai) {
                 $a = $this->d->akun[$akunId];
                 $t->baris($barisSimpul($a->kode, $a->uraian, $ai->sum('jumlah'), 'akun', [], $ai), 'akun');
-                $tulisItem($ai, $t);
+                if ($this->level === 'item') {
+                    $tulisItem($ai, $t);
+                }
             }
         }
     }

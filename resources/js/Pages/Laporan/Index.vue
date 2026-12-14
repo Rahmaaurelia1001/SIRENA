@@ -9,23 +9,41 @@ import { computed, reactive, ref, watch } from 'vue';
 import { rupiah, statusWarna } from '@/rupiah';
 
 const props = defineProps({
-    ta: Object, jenisLaporan: Object, sumberList: Object, units: Array, bidang: Array, kode: Array,
+    ta: Object, jenisLaporan: Object, levelList: Object, sumberList: Object, units: Array, bidang: Array, kode: Array,
     akuns: Array, jenisBelanja: Array, sumberDana: Array, rabs: Array, semuaUnit: Boolean,
 });
 
 const f = reactive({
     jenis: 'longlist',
     sumber: Object.keys(props.sumberList).filter((k) => k.startsWith('versi:')).at(-1) ?? 'rab_diajukan',
-    unit: [], bidang: null, kode: null, akun: [], jenis_belanja: [], sd: [],
+    unit: [], bidang: null, kode: null, akun: [], jenis_belanja: [], sd: [], level: 'item',
 });
 const format = ref('excel');
 
 const tanpaSumber = computed(() => ['perbandingan', 'semua_tahap'].includes(f.jenis));
 const opsiUnit = computed(() => props.units.map((u) => ({ value: u.id, label: u.kode, sub: u.nama })));
 const opsiBidang = computed(() => props.bidang.map((b) => ({ value: b.id, label: b.nama })));
-const indentLevel = { kegiatan: 0, kro: 1, ro: 2, komponen: 3, sub_komponen: 4 };
-const namaLevel = { kegiatan: 'Kegiatan', kro: 'KRO', ro: 'RO', komponen: 'Komponen', sub_komponen: 'Sub komponen' };
-const opsiKode = computed(() => props.kode.map((k) => ({ value: k.id, label: `${namaLevel[k.level]} ${k.kode}`, sub: k.uraian, indent: indentLevel[k.level] })));
+// Filter kode bertingkat seperti SAKTI: Program > Kegiatan > KRO > RO > Komponen > Sub Komponen.
+const tingkat = [
+    ['program', 'Program'], ['kegiatan', 'Kegiatan'], ['kro', 'Klasifikasi Rincian Output (KRO)'],
+    ['ro', 'Rincian Output (RO)'], ['komponen', 'Komponen'], ['sub_komponen', 'Sub Komponen'],
+];
+const pilihKode = reactive(Object.fromEntries(tingkat.map(([l]) => [l, ''])));
+const induk = computed(() => Object.fromEntries(props.kode.map((k) => [k.id, k.parent_id])));
+const keturunanDari = (id, leluhur) => {
+    for (let p = id; p; p = induk.value[p]) if (p === leluhur) return true;
+    return false;
+};
+function opsiTingkat(i) {
+    const atas = tingkat.slice(0, i).map(([l]) => pilihKode[l]).filter(Boolean).at(-1);
+    return props.kode.filter((k) => k.level === tingkat[i][0] && (!atas || keturunanDari(k.id, atas)));
+}
+function ubahTingkat(i) {
+    // Pilihan di bawahnya dikosongkan karena induknya berubah.
+    tingkat.slice(i + 1).forEach(([l]) => (pilihKode[l] = ''));
+    f.kode = tingkat.map(([l]) => pilihKode[l]).filter(Boolean).at(-1) ?? null;
+}
+const pakaiLevel = computed(() => ['longlist', 'perbandingan', 'semua_tahap'].includes(f.jenis));
 const opsiAkun = computed(() => props.akuns.map((a) => ({ value: a.id, label: a.kode, sub: a.uraian })));
 const opsiJenis = computed(() => props.jenisBelanja.map((j) => ({ value: j.id, label: j.nama })));
 const opsiSd = computed(() => props.sumberDana.map((s) => ({ value: s.id, label: s.kode })));
@@ -33,12 +51,14 @@ const opsiSd = computed(() => props.sumberDana.map((s) => ({ value: s.id, label:
 const jumlahFilter = computed(() => f.unit.length + (f.bidang ? 1 : 0) + (f.kode ? 1 : 0) + f.akun.length + f.jenis_belanja.length + f.sd.length);
 function resetFilter() {
     Object.assign(f, { unit: [], bidang: null, kode: null, akun: [], jenis_belanja: [], sd: [] });
+    tingkat.forEach(([l]) => (pilihKode[l] = ''));
 }
 
 const params = computed(() => {
     const p = new URLSearchParams({ jenis: f.jenis, sumber: f.sumber });
     if (f.bidang) p.append('bidang', f.bidang);
     if (f.kode) p.append('kode', f.kode);
+    if (pakaiLevel.value && f.level !== 'item') p.append('level', f.level);
     for (const k of ['unit', 'akun', 'jenis_belanja', 'sd']) f[k].forEach((v) => p.append(`${k}[]`, v));
     return p;
 });
@@ -97,6 +117,16 @@ const rabTampil = computed(() => props.rabs.filter((r) => !q.value || `${r.unit}
                     </div>
                 </div>
 
+                <div v-if="pakaiLevel" class="card flex flex-wrap items-center gap-3 p-5">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Pilih level</p>
+                        <p class="text-xs text-slate-500">Sampai tingkat mana rinciannya ditampilkan.</p>
+                    </div>
+                    <select v-model="f.level" class="input ms-auto !w-64">
+                        <option v-for="(l, k) in levelList" :key="k" :value="k">{{ l }}</option>
+                    </select>
+                </div>
+
                 <!-- 2. Sumber data -->
                 <div class="card p-5" :class="{ 'opacity-50': tanpaSumber }">
                     <p class="text-xs font-bold uppercase tracking-wider text-slate-400">2 · Sumber data <span v-if="tanpaSumber" class="normal-case">(laporan ini memakai semua versi pagu)</span></p>
@@ -112,10 +142,19 @@ const rabTampil = computed(() => props.rabs.filter((r) => !q.value || `${r.unit}
                         <button v-if="jumlahFilter" class="ms-auto text-xs font-semibold text-red-600 hover:underline" @click="resetFilter">Hapus semua filter</button>
                     </div>
                     <p class="mt-1 text-xs text-slate-500">Kosongkan untuk semua data{{ semuaUnit ? '' : ' unit Anda' }}. Filter bisa digabung, mis. bidang tertentu + akun 521211.</p>
+                    <div class="mt-4 space-y-2 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Kode anggaran</p>
+                        <div v-for="([lv, nama], i) in tingkat" :key="lv" class="grid items-center gap-1 md:grid-cols-[220px_1fr] md:gap-3">
+                            <label class="text-sm font-semibold text-slate-700">{{ nama }}</label>
+                            <select v-model="pilihKode[lv]" class="input" :class="{ '!border-brand-500 !bg-brand-50/40 font-semibold text-brand-800': pilihKode[lv] }" @change="ubahTingkat(i)">
+                                <option value="">Semua {{ nama.split(' (')[0].toLowerCase() }}</option>
+                                <option v-for="k in opsiTingkat(i)" :key="k.id" :value="k.id">{{ k.kode }} - {{ k.uraian }}</option>
+                            </select>
+                        </div>
+                    </div>
                     <div class="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                         <MultiPilih v-if="opsiBidang.length > 1" v-model="f.bidang" :options="opsiBidang" label="Bidang / bagian" placeholder="Semua bidang" single />
                         <MultiPilih v-model="f.unit" :options="opsiUnit" label="Unit" placeholder="Semua unit" />
-                        <MultiPilih v-model="f.kode" :options="opsiKode" label="Kegiatan / komponen / sub komponen" placeholder="Semua kode" single />
                         <MultiPilih v-model="f.akun" :options="opsiAkun" label="Akun" placeholder="Semua akun" />
                         <MultiPilih v-model="f.jenis_belanja" :options="opsiJenis" label="Jenis belanja" placeholder="Semua jenis" />
                         <MultiPilih v-model="f.sd" :options="opsiSd" label="Sumber dana" placeholder="Semua sumber dana" />

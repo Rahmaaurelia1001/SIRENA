@@ -112,4 +112,22 @@ class LaporanTest extends TestCase
 
         $this->assertDatabaseHas('aktivitas', ['aksi' => 'unduh']);
     }
+
+    public function test_level_membatasi_kedalaman_longlist(): void
+    {
+        $baca = function (array $q) {
+            $x = $this->actingAs($this->admin)->get(route('laporan.unduh', $q + ['jenis' => 'longlist', 'sumber' => 'rab_diterima', 'format' => 'excel']))->assertOk();
+            $path = tempnam(sys_get_temp_dir(), 'l').'.xlsx';
+            file_put_contents($path, $x->streamedContent());
+
+            return collect(IOFactory::load($path)->getSheet(0)->toArray(null, false, false))->pluck(0)->filter()->values();
+        };
+        $penuh = $baca([]);
+        $this->assertTrue($penuh->contains('521211'));
+        $komponen = $baca(['level' => 'komponen']);
+        $this->assertTrue($komponen->contains('051'));
+        $this->assertFalse($komponen->contains('A') || $komponen->contains('521211'));
+        $akun = $baca(['level' => 'akun']);
+        $this->assertTrue($akun->contains('521211'));
+    }
 }
