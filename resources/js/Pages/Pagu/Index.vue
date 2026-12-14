@@ -1,4 +1,5 @@
 <script setup>
+import InputRupiah from '@/Components/InputRupiah.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
@@ -243,7 +244,7 @@ const me = usePage().props.auth.user;
                                                 </template>
                                                 <div class="w-36">
                                                     <InputLabel value="Harga satuan" />
-                                                    <input v-model="itemForm.harga_satuan" type="number" min="0" class="input text-right" />
+                                                    <InputRupiah v-model="itemForm.harga_satuan" />
                                                 </div>
                                                 <div class="text-right">
                                                     <p class="text-[11px] font-semibold uppercase text-slate-400">Jumlah</p>

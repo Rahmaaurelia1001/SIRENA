@@ -196,7 +196,12 @@ class RabController extends Controller
             default => abort(422, 'Jenis baris tidak dikenal.'),
         };
 
-        $data = $request->validate($rules + ($baris ? [] : ['jenis' => ['required']]));
+        $nama = ['uraian' => 'uraian', 'harga_satuan' => 'harga satuan', 'sumber_dana_id' => 'sumber dana', 'kppn_id' => 'KPPN', 'akun_id' => 'akun', 'peran' => 'utama/pendukung'];
+        for ($i = 1; $i <= 4; $i++) {
+            $nama["f{$i}_vol"] = "angka faktor {$i}";
+            $nama["f{$i}_sat"] = "satuan faktor {$i}";
+        }
+        $data = $request->validate($rules + ($baris ? [] : ['jenis' => ['required']]), [], $nama);
 
         if ($jenis === 'item') {
             $data['satuan'] = ($data['satuan'] ?? null) ?: $this->satuanGabungan($data);

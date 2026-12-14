@@ -3,6 +3,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Icon from '@/Components/Icon.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
+import InputRupiah from '@/Components/InputRupiah.vue';
 import Modal from '@/Components/Modal.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
@@ -386,7 +387,7 @@ const posisiBaru = computed(() => {
                                                 </div>
                                                 <div>
                                                     <InputLabel value="Harga satuan (Rp)" />
-                                                    <TextInput v-model="item.harga_satuan" type="number" min="0" class="text-right" />
+                                                    <InputRupiah v-model="item.harga_satuan" placeholder="mis. 50.000" />
                                                     <InputError :message="item.errors.harga_satuan" class="mt-1" />
                                                 </div>
                                                 <div>
