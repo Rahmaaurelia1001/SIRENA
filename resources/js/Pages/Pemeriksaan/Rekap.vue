@@ -31,6 +31,7 @@ const statusBadge = {
                     <option value="diterima">Hanya yang diterima Umper</option>
                     <option value="termasuk_draft">Termasuk draft</option>
                 </select>
+                <a :href="route('unduh.rekap.excel', { status })" class="btn-primary">Unduh Excel</a>
             </template>
         </PageHeader>
 

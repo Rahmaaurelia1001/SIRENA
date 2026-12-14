@@ -41,10 +41,9 @@ class PemeriksaanController extends Controller
     }
 
     /** Rekap seluruh unit untuk Admin Umper dan Pimpinan. */
-    public function rekap(Request $request): Response
+    /** Data rekap; dipakai halaman dan unduhan Excel. */
+    public static function dataRekap(?TahunAnggaran $ta, string $status): array
     {
-        $ta = TahunAnggaran::current();
-        $status = $request->input('status', 'semua');
         $filter = fn ($q) => $q->where('rabs.tahun_anggaran_id', $ta?->id)
             ->when($status === 'diterima', fn ($q) => $q->where('rabs.status', 'diterima'))
             ->when($status === 'disetujui', fn ($q) => $q->whereIn('rabs.status', ['disetujui', 'diterima']))
@@ -80,14 +79,27 @@ class PemeriksaanController extends Controller
             ->orderBy('akuns.kode')
             ->get(['akuns.kode', 'akuns.uraian', 'jb.nama as jenis', 'jb.urutan', DB::raw('SUM(rab_rincians.jumlah) as total')]);
 
-        return Inertia::render('Pemeriksaan/Rekap', [
-            'ta' => $ta?->only('tahun'),
-            'status' => $status,
-            'perUnit' => $perUnit->map(fn ($u) => ['kode' => $u->kode, 'nama' => $u->nama, 'jumlah_rab' => (int) $u->jumlah_rab, 'total' => (int) $u->total, 'status' => $statusUnit[$u->kode] ?? []]),
-            'perKomponen' => $perKomponen,
-            'perAkun' => $perAkun,
-            'perJenis' => $perAkun->groupBy('jenis')->map(fn ($g, $nama) => ['nama' => $nama ?: 'Lainnya', 'urutan' => $g->first()->urutan, 'total' => $g->sum('total')])->sortBy('urutan')->values(),
-        ]);
+        return [
+            'perUnit' => $perUnit->map(fn ($u) => ['kode' => $u->kode, 'nama' => $u->nama, 'jumlah_rab' => (int) $u->jumlah_rab, 'total' => (int) $u->total, 'status' => $statusUnit[$u->kode] ?? []])->values(),
+            'perKomponen' => $perKomponen->map(fn ($k) => ['ro' => $k->ro, 'kode' => $k->kode, 'uraian' => $k->uraian, 'sifat' => $k->sifat, 'total' => (int) $k->total])->values(),
+            'perAkun' => $perAkun->map(fn ($x) => ['kode' => $x->kode, 'uraian' => $x->uraian, 'jenis' => $x->jenis, 'urutan' => $x->urutan, 'total' => (int) $x->total])->values(),
+            'perJenis' => $perAkun->groupBy('jenis')->map(fn ($g, $nama) => ['nama' => $nama ?: 'Lainnya', 'urutan' => $g->first()->urutan, 'total' => (int) $g->sum('total')])->sortBy('urutan')->values(),
+        ];
+    }
+
+    public const STATUS_REKAP = [
+        'semua' => 'Semua yang sudah diajukan',
+        'disetujui' => 'Sudah disetujui atasan',
+        'diterima' => 'Hanya yang diterima Umper',
+        'termasuk_draft' => 'Termasuk draft',
+    ];
+
+    public function rekap(Request $request): Response
+    {
+        $ta = TahunAnggaran::current();
+        $status = array_key_exists($request->input('status'), self::STATUS_REKAP) ? $request->input('status') : 'semua';
+
+        return Inertia::render('Pemeriksaan/Rekap', ['ta' => $ta?->only('tahun'), 'status' => $status] + self::dataRekap($ta, $status));
     }
 
     public function aktivitas(Request $request): Response

@@ -164,10 +164,13 @@ const me = usePage().props.auth.user;
                         </div>
                     </div>
                 </div>
-                <div v-if="isAdmin" class="card flex flex-col gap-2 p-5">
+                <div class="card flex flex-col gap-2 p-5">
+                    <a :href="route('unduh.pagu.excel', versi.id)" class="btn-secondary">Unduh Excel</a>
+                    <template v-if="isAdmin">
                     <button class="btn-secondary" @click="bukaInfo">Ubah label / pagu batas</button>
                     <button v-if="versi.status === 'terbuka'" class="btn-primary" @click="tetapkan">Tetapkan versi ini</button>
                     <button v-if="versi.status === 'terbuka'" class="text-xs font-semibold text-red-600 hover:underline" @click="hapusVersi">Hapus versi terbuka</button>
+                    </template>
                 </div>
             </div>
 

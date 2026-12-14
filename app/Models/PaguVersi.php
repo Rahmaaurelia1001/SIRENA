@@ -45,6 +45,11 @@ class PaguVersi extends Model
         return $this->hasMany(PaguItem::class);
     }
 
+    public function tahunAnggaran(): BelongsTo
+    {
+        return $this->belongsTo(TahunAnggaran::class);
+    }
+
     public function sumber(): BelongsTo
     {
         return $this->belongsTo(PaguVersi::class, 'sumber_versi_id');

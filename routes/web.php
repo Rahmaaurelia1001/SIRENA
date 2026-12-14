@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\SatuanController;
 use App\Http\Controllers\Admin\UnitController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EksporController;
 use App\Http\Controllers\PaguController;
 use App\Http\Controllers\PemeriksaanController;
 use App\Http\Controllers\PersetujuanController;
@@ -34,6 +35,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/persetujuan', [PersetujuanController::class, 'index'])->middleware('role:kabid')->name('persetujuan.index');
     Route::get('/pemeriksaan', [PemeriksaanController::class, 'index'])->middleware('role:admin')->name('pemeriksaan.index');
     Route::get('/rekap', [PemeriksaanController::class, 'rekap'])->middleware('role:admin,pimpinan')->name('rekap.index');
+    Route::get('/laporan', [EksporController::class, 'index'])->name('laporan.index');
+    Route::get('/unduh/rab/{rab}.xlsx', [EksporController::class, 'rabExcel'])->name('unduh.rab.excel');
+    Route::get('/unduh/rab/{rab}.pdf', [EksporController::class, 'rabPdf'])->name('unduh.rab.pdf');
+    Route::get('/unduh/pagu/{versi}.xlsx', [EksporController::class, 'paguExcel'])->name('unduh.pagu.excel');
+    Route::get('/unduh/rekap.xlsx', [EksporController::class, 'rekapExcel'])->name('unduh.rekap.excel');
+
     Route::get('/pagu', [PaguController::class, 'index'])->name('pagu.index');
     Route::put('/pagu/item/{item}', [PaguController::class, 'ubahItem'])->name('pagu.item.update');
     Route::middleware('role:admin')->group(function () {

@@ -209,7 +209,13 @@ const posisiBaru = computed(() => {
                     <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Total RAB</p>
                     <p class="text-2xl font-extrabold tabular-nums text-slate-900">{{ rupiah(rab.total) }}</p>
                 </div>
-                <span class="badge" :class="statusWarna[rab.status]">{{ rab.status_label }}</span>
+                <div class="flex flex-col items-end gap-2">
+                    <span class="badge" :class="statusWarna[rab.status]">{{ rab.status_label }}</span>
+                    <div class="flex gap-3 text-xs">
+                        <a :href="route('unduh.rab.excel', rab.id)" class="link-action">Excel ↓</a>
+                        <a :href="route('unduh.rab.pdf', rab.id)" class="link-action">PDF ↓</a>
+                    </div>
+                </div>
             </div>
         </div>
 
