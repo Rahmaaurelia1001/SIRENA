@@ -15,7 +15,7 @@ use Inertia\Response;
 class LookupController extends Controller
 {
     private const JENIS = [
-        'sumber-dana' => ['model' => SumberDana::class, 'judul' => 'Sumber Dana', 'contoh' => 'RM'],
+        'sumber-dana' => ['model' => SumberDana::class, 'judul' => 'Sumber Dana', 'contoh' => 'RM', 'default' => true],
         'kppn' => ['model' => Kppn::class, 'judul' => 'KPPN', 'contoh' => '023', 'default' => true],
     ];
 

@@ -92,7 +92,7 @@ class RabController extends Controller
             'bisaEdit' => $this->bisaEdit($user, $rab),
             'akuns' => Akun::where('is_active', true)->with('jenisBelanja:id,nama')->orderBy('kode')->get(['id', 'kode', 'uraian', 'jenis_belanja_id']),
             'satuans' => Satuan::where('is_active', true)->orderBy('kode')->pluck('kode'),
-            'sumberDanas' => SumberDana::where('is_active', true)->orderBy('kode')->get(['id', 'kode']),
+            'sumberDanas' => SumberDana::where('is_active', true)->orderByDesc('is_default')->orderBy('kode')->get(['id', 'kode', 'is_default']),
             'kppns' => Kppn::where('is_active', true)->orderByDesc('is_default')->get(['id', 'kode', 'nama', 'is_default']),
         ]);
     }

@@ -96,7 +96,7 @@ function simpanKelompok() {
 
 // ---------- Item (edit di baris) ----------
 const kppnDefault = props.kppns.find((k) => k.is_default)?.id ?? null;
-const sdDefault = props.sumberDanas.find((s) => s.kode === 'RM')?.id ?? props.sumberDanas[0]?.id;
+const sdDefault = props.sumberDanas.find((s) => s.is_default)?.id ?? props.sumberDanas[0]?.id;
 const item = useForm({
     jenis: 'item', parent_id: null, uraian: '',
     f1_vol: '', f1_sat: '', f2_vol: '', f2_sat: '', f3_vol: '', f3_sat: '', f4_vol: '', f4_sat: '',
