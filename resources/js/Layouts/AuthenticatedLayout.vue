@@ -31,7 +31,7 @@ const sections = computed(() => {
     if (role === 'kabid') kerja.push({ label: 'Persetujuan', icon: 'check', route: 'persetujuan.index', match: 'persetujuan.*' });
     if (role === 'admin') kerja.push({ label: 'Pemeriksaan RAB', icon: 'search', route: 'pemeriksaan.index', match: 'pemeriksaan.*' }, { label: 'Semua sub komponen', icon: 'doc', route: 'rab.index', match: 'rab.*' });
     if (role === 'admin' || role === 'pimpinan') kerja.push({ label: 'Rekap Usulan', icon: 'chart', route: 'rekap.index', match: 'rekap.*' });
-    kerja.push({ label: 'Tahap Pagu', icon: 'layers', soon: true }, { label: 'Laporan & Unduh', icon: 'doc', soon: true });
+    kerja.push({ label: 'Tahap Pagu', icon: 'layers', route: 'pagu.index', match: 'pagu.*' }, { label: 'Laporan & Unduh', icon: 'doc', soon: true });
 
     const out = [{ title: 'Ruang Kerja', items: kerja }];
     if (role === 'admin') {

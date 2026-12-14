@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\SatuanController;
 use App\Http\Controllers\Admin\UnitController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\PaguController;
 use App\Http\Controllers\PemeriksaanController;
 use App\Http\Controllers\PersetujuanController;
 use App\Http\Controllers\ProfileController;
@@ -33,6 +34,14 @@ Route::middleware('auth')->group(function () {
     Route::get('/persetujuan', [PersetujuanController::class, 'index'])->middleware('role:kabid')->name('persetujuan.index');
     Route::get('/pemeriksaan', [PemeriksaanController::class, 'index'])->middleware('role:admin')->name('pemeriksaan.index');
     Route::get('/rekap', [PemeriksaanController::class, 'rekap'])->middleware('role:admin,pimpinan')->name('rekap.index');
+    Route::get('/pagu', [PaguController::class, 'index'])->name('pagu.index');
+    Route::put('/pagu/item/{item}', [PaguController::class, 'ubahItem'])->name('pagu.item.update');
+    Route::middleware('role:admin')->group(function () {
+        Route::post('/pagu/versi', [PaguController::class, 'buat'])->name('pagu.versi.store');
+        Route::put('/pagu/versi/{versi}', [PaguController::class, 'ubahVersi'])->name('pagu.versi.update');
+        Route::post('/pagu/versi/{versi}/tetapkan', [PaguController::class, 'tetapkan'])->name('pagu.versi.tetapkan');
+        Route::delete('/pagu/versi/{versi}', [PaguController::class, 'hapus'])->name('pagu.versi.destroy');
+    });
     Route::get('/admin/aktivitas', [PemeriksaanController::class, 'aktivitas'])->middleware('role:admin')->name('admin.aktivitas');
 
     Route::post('/tahun-anggaran/pilih', [TahunAnggaranController::class, 'pilih'])->name('ta.pilih');
