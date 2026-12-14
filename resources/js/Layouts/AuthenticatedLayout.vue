@@ -1,137 +1,190 @@
 <script setup>
 import { computed, ref } from 'vue';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
-import Dropdown from '@/Components/Dropdown.vue';
-import DropdownLink from '@/Components/DropdownLink.vue';
-import NavLink from '@/Components/NavLink.vue';
-import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
-import { Link, usePage } from '@inertiajs/vue3';
+import Icon from '@/Components/Icon.vue';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 
-const showingNavigationDropdown = ref(false);
+const props = defineProps({
+    title: { type: String, default: 'Beranda' },
+});
+
 const page = usePage();
 const user = computed(() => page.props.auth.user);
 const flash = computed(() => page.props.flash ?? {});
+const ta = computed(() => page.props.tahunAnggaran ?? { current: null, list: [] });
+const sidebarOpen = ref(false);
 
-// Menu per peran. Menu RAB, persetujuan, dan tahap pagu ditambah di hari berikutnya.
-const menu = computed(() => {
-    const items = [{ label: 'Beranda', route: 'dashboard', match: 'dashboard' }];
-    if (user.value.role === 'admin') {
-        items.push(
-            { label: 'Kelola Pengguna', route: 'admin.users.index', match: 'admin.users.*' },
-            { label: 'Referensi', route: 'admin.ref.units.index', match: 'admin.ref.*' },
-        );
+const initials = computed(() =>
+    user.value.name
+        .split(' ')
+        .filter((w) => /^[A-Za-z]/.test(w))
+        .slice(0, 2)
+        .map((w) => w[0].toUpperCase())
+        .join(''),
+);
+
+// Menu per peran. Item "segera" adalah fitur pada hari-hari berikutnya.
+const sections = computed(() => {
+    const role = user.value.role;
+    const kerja = [{ label: 'Beranda', icon: 'home', route: 'dashboard', match: 'dashboard' }];
+    if (role === 'pic') kerja.push({ label: 'RAB Saya', icon: 'doc', soon: true });
+    if (role === 'kabid') kerja.push({ label: 'Persetujuan', icon: 'check', soon: true });
+    if (role === 'admin') kerja.push({ label: 'Pemeriksaan RAB', icon: 'search', soon: true });
+    kerja.push({ label: 'Tahap Pagu', icon: 'layers', soon: true }, { label: 'Laporan & Unduh', icon: 'chart', soon: true });
+
+    const out = [{ title: 'Ruang Kerja', items: kerja }];
+    if (role === 'admin') {
+        out.push({
+            title: 'Kelola',
+            items: [
+                { label: 'Pengguna', icon: 'users', route: 'admin.users.index', match: 'admin.users.*' },
+                { label: 'Referensi', icon: 'database', route: 'admin.ref.units.index', match: 'admin.ref.*' },
+                { label: 'Tahun Anggaran', icon: 'calendar', route: 'admin.ta.index', match: 'admin.ta.*' },
+                { label: 'Log Aktivitas', icon: 'activity', soon: true },
+            ],
+        });
     }
-    return items;
+    out.push({ title: 'Akun', items: [{ label: 'Profil & Kata Sandi', icon: 'user', route: 'profile.edit', match: 'profile.*' }] });
+    return out;
 });
+
+const tenggat = computed(() => {
+    const batas = ta.value.current?.batas_input;
+    if (!batas) return null;
+    const d = new Date(batas + 'T23:59:59');
+    const sisa = Math.ceil((d - new Date()) / 86400000);
+    return {
+        tanggal: d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
+        sisa,
+        persen: Math.max(4, Math.min(100, 100 - (sisa / 90) * 100)),
+    };
+});
+
+function pilihTa(e) {
+    router.post(route('ta.pilih'), { tahun_anggaran_id: e.target.value }, { preserveScroll: true });
+}
 </script>
 
 <template>
-    <div>
-        <div class="min-h-screen bg-gray-50">
-            <nav class="border-b-4 border-lime-400 bg-white shadow-sm">
-                <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                    <div class="flex h-16 justify-between">
-                        <div class="flex">
-                            <div class="flex shrink-0 items-center">
-                                <Link :href="route('dashboard')" class="flex items-center gap-2">
-                                    <ApplicationLogo class="block h-9 w-9" />
-                                    <span class="text-lg font-bold tracking-wide text-teal-700">SIRENA</span>
-                                </Link>
-                            </div>
+    <Head :title="title" />
 
-                            <div class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
-                                <NavLink
-                                    v-for="item in menu"
-                                    :key="item.route"
-                                    :href="route(item.route)"
-                                    :active="route().current(item.match)"
-                                >
-                                    {{ item.label }}
-                                </NavLink>
-                            </div>
-                        </div>
+    <div class="min-h-screen bg-gradient-to-br from-slate-50 via-white to-brand-50/40">
+        <!-- Latar gelap saat sidebar terbuka di layar kecil -->
+        <div v-if="sidebarOpen" class="fixed inset-0 z-30 bg-brand-950/40 lg:hidden" @click="sidebarOpen = false" />
 
-                        <div class="hidden sm:ms-6 sm:flex sm:items-center">
-                            <span class="me-2 rounded-full bg-lime-100 px-2.5 py-0.5 text-xs font-semibold text-lime-800">
-                                {{ user.role_label }}
-                            </span>
-                            <div class="relative ms-1">
-                                <Dropdown align="right" width="48">
-                                    <template #trigger>
-                                        <span class="inline-flex rounded-md">
-                                            <button
-                                                type="button"
-                                                class="inline-flex items-center rounded-md border border-transparent bg-white px-3 py-2 text-sm font-medium leading-4 text-gray-600 transition duration-150 ease-in-out hover:text-teal-700 focus:outline-none"
-                                            >
-                                                {{ user.name }}
-                                                <svg class="-me-0.5 ms-2 h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                                                    <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-                                                </svg>
-                                            </button>
-                                        </span>
-                                    </template>
-
-                                    <template #content>
-                                        <DropdownLink :href="route('profile.edit')">Profil</DropdownLink>
-                                        <DropdownLink :href="route('logout')" method="post" as="button">Keluar</DropdownLink>
-                                    </template>
-                                </Dropdown>
-                            </div>
-                        </div>
-
-                        <div class="-me-2 flex items-center sm:hidden">
-                            <button
-                                @click="showingNavigationDropdown = !showingNavigationDropdown"
-                                class="inline-flex items-center justify-center rounded-md p-2 text-gray-400 transition duration-150 ease-in-out hover:bg-gray-100 hover:text-gray-500 focus:bg-gray-100 focus:text-gray-500 focus:outline-none"
-                            >
-                                <svg class="h-6 w-6" stroke="currentColor" fill="none" viewBox="0 0 24 24">
-                                    <path :class="{ hidden: showingNavigationDropdown, 'inline-flex': !showingNavigationDropdown }" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                                    <path :class="{ hidden: !showingNavigationDropdown, 'inline-flex': showingNavigationDropdown }" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <div :class="{ block: showingNavigationDropdown, hidden: !showingNavigationDropdown }" class="sm:hidden">
-                    <div class="space-y-1 pb-3 pt-2">
-                        <ResponsiveNavLink
-                            v-for="item in menu"
-                            :key="item.route"
-                            :href="route(item.route)"
-                            :active="route().current(item.match)"
-                        >
-                            {{ item.label }}
-                        </ResponsiveNavLink>
-                    </div>
-
-                    <div class="border-t border-gray-200 pb-1 pt-4">
-                        <div class="px-4">
-                            <div class="text-base font-medium text-gray-800">{{ user.name }}</div>
-                            <div class="text-sm font-medium text-gray-500">{{ user.role_label }} · {{ user.email }}</div>
-                        </div>
-
-                        <div class="mt-3 space-y-1">
-                            <ResponsiveNavLink :href="route('profile.edit')">Profil</ResponsiveNavLink>
-                            <ResponsiveNavLink :href="route('logout')" method="post" as="button">Keluar</ResponsiveNavLink>
-                        </div>
-                    </div>
-                </div>
-            </nav>
-
-            <header class="bg-white shadow-sm" v-if="$slots.header">
-                <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-                    <slot name="header" />
-                </div>
-            </header>
-
-            <div v-if="flash.success" class="mx-auto mt-4 max-w-7xl px-4 sm:px-6 lg:px-8">
-                <div class="rounded-md border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-800">
-                    {{ flash.success }}
+        <!-- Sidebar -->
+        <aside
+            class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-slate-200/70 bg-white transition-transform lg:translate-x-0"
+            :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
+        >
+            <div class="flex items-center gap-3 px-5 pb-4 pt-5">
+                <ApplicationLogo class="h-10 w-10" />
+                <div>
+                    <p class="text-lg font-extrabold leading-none tracking-tight text-brand-950">SIRENA</p>
+                    <p class="mt-1 text-[10px] font-bold uppercase tracking-[0.2em] text-lime-600">PPSDM Aparatur</p>
                 </div>
             </div>
 
-            <main>
+            <div v-if="ta.current" class="mx-4 mb-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+                <label class="text-[10px] font-bold uppercase tracking-[0.15em] text-slate-400">Tahun Anggaran</label>
+                <select
+                    :value="ta.current.id"
+                    class="mt-0.5 block w-full border-0 bg-transparent p-0 pr-8 text-sm font-bold text-slate-800 focus:ring-0"
+                    @change="pilihTa"
+                >
+                    <option v-for="t in ta.list" :key="t.id" :value="t.id">TA {{ t.tahun }}</option>
+                </select>
+            </div>
+
+            <nav class="flex-1 space-y-5 overflow-y-auto px-3 py-3">
+                <div v-for="s in sections" :key="s.title">
+                    <p class="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">{{ s.title }}</p>
+                    <template v-for="item in s.items" :key="item.label">
+                        <span
+                            v-if="item.soon"
+                            class="flex cursor-default items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-400"
+                            title="Sedang dibangun"
+                        >
+                            <Icon :name="item.icon" class="h-5 w-5" />
+                            <span class="flex-1 truncate">{{ item.label }}</span>
+                            <span class="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">segera</span>
+                        </span>
+                        <Link
+                            v-else
+                            :href="route(item.route)"
+                            class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition"
+                            :class="route().current(item.match) ? 'bg-brand-50 font-semibold text-brand-800 ring-1 ring-brand-100' : 'text-slate-600 hover:bg-slate-50 hover:text-brand-800'"
+                            @click="sidebarOpen = false"
+                        >
+                            <Icon :name="item.icon" class="h-5 w-5" />
+                            <span>{{ item.label }}</span>
+                        </Link>
+                    </template>
+                </div>
+            </nav>
+
+            <div v-if="tenggat" class="mx-4 mb-3 rounded-xl bg-gradient-to-br from-brand-50 to-lime-50 p-4 ring-1 ring-brand-100">
+                <p class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.15em] text-brand-700">
+                    <Icon name="calendar" class="h-3.5 w-3.5" /> Tenggat Input RAB
+                </p>
+                <p class="mt-1.5 text-sm font-bold text-slate-800">{{ tenggat.tanggal }}</p>
+                <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-white">
+                    <div class="h-full rounded-full bg-gradient-to-r from-brand-600 to-lime-400" :style="{ width: tenggat.persen + '%' }" />
+                </div>
+                <p class="mt-1.5 text-[11px] text-slate-500">
+                    {{ tenggat.sisa >= 0 ? `${tenggat.sisa} hari tersisa` : 'Tenggat sudah lewat' }}
+                </p>
+            </div>
+
+            <div class="flex items-center gap-3 border-t border-slate-100 px-4 py-3">
+                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-900 text-xs font-bold text-lime-300">{{ initials }}</div>
+                <div class="min-w-0 flex-1">
+                    <p class="truncate text-sm font-semibold text-slate-800">{{ user.name }}</p>
+                    <p class="truncate text-xs text-slate-400">{{ user.role_label }}</p>
+                </div>
+                <Link :href="route('logout')" method="post" as="button" class="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600" title="Keluar">
+                    <Icon name="logout" class="h-5 w-5" />
+                </Link>
+            </div>
+        </aside>
+
+        <!-- Konten -->
+        <div class="lg:pl-64">
+            <header class="sticky top-0 z-20 border-b border-slate-200/70 bg-white/80 backdrop-blur">
+                <div class="flex h-16 items-center gap-4 px-4 sm:px-8">
+                    <button class="rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden" @click="sidebarOpen = true">
+                        <Icon name="menu" class="h-6 w-6" />
+                    </button>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-[11px] text-slate-400">
+                            SIRENA <span class="mx-1">/</span> <span class="font-medium text-brand-700">{{ title }}</span>
+                        </p>
+                        <p class="truncate text-base font-bold text-slate-900">{{ title }}</p>
+                    </div>
+                    <button class="relative rounded-xl border border-slate-200 bg-white p-2.5 text-slate-500 hover:text-brand-800" title="Notifikasi">
+                        <Icon name="bell" class="h-5 w-5" />
+                    </button>
+                    <div class="hidden items-center gap-3 border-l border-slate-200 pl-4 sm:flex">
+                        <div class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-900 text-xs font-bold text-lime-300">{{ initials }}</div>
+                        <div class="leading-tight">
+                            <p class="text-sm font-semibold text-slate-800">{{ user.name }}</p>
+                            <p class="text-xs text-slate-400">{{ user.role_label }}<template v-if="user.unit"> · {{ user.unit }}</template></p>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <main class="px-4 py-8 sm:px-8">
+                <Transition
+                    enter-active-class="transition duration-300"
+                    enter-from-class="opacity-0 -translate-y-2"
+                    leave-active-class="transition duration-200"
+                    leave-to-class="opacity-0"
+                >
+                    <div v-if="flash.success" :key="flash.success" class="mb-6 flex items-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm font-medium text-brand-800">
+                        <Icon name="check" class="h-5 w-5 text-brand-600" /> {{ flash.success }}
+                    </div>
+                </Transition>
                 <slot />
             </main>
         </div>

@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\UnitController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\TahunAnggaranController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/dashboard');
@@ -16,6 +17,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('/tahun-anggaran/pilih', [TahunAnggaranController::class, 'pilih'])->name('ta.pilih');
 
     Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/pengguna', [UserController::class, 'index'])->name('users.index');
@@ -23,6 +25,10 @@ Route::middleware('auth')->group(function () {
         Route::put('/pengguna/{user}', [UserController::class, 'update'])->name('users.update');
         Route::patch('/pengguna/{user}/status', [UserController::class, 'toggleActive'])->name('users.toggle');
 
+
+        Route::get('/tahun-anggaran', [TahunAnggaranController::class, 'index'])->name('ta.index');
+        Route::post('/tahun-anggaran', [TahunAnggaranController::class, 'store'])->name('ta.store');
+        Route::put('/tahun-anggaran/{tahunAnggaran}', [TahunAnggaranController::class, 'update'])->name('ta.update');
 
         // Referensi yang dikelola admin
         Route::prefix('referensi')->name('ref.')->group(function () {

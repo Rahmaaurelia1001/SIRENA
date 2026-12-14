@@ -10,14 +10,8 @@ const tabs = [
 </script>
 
 <template>
-    <div class="flex flex-wrap gap-2">
-        <Link
-            v-for="t in tabs"
-            :key="t.route"
-            :href="route(t.route)"
-            class="rounded-full px-4 py-1.5 text-sm font-medium transition"
-            :class="route().current(t.match) ? 'bg-teal-600 text-white' : 'bg-white text-gray-600 ring-1 ring-gray-200 hover:text-teal-700'"
-        >
+    <div class="flex flex-wrap gap-1">
+        <Link v-for="t in tabs" :key="t.route" :href="route(t.route)" class="tab-pill" :class="{ 'tab-pill-active': route().current(t.match) }">
             {{ t.label }}
         </Link>
     </div>

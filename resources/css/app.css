@@ -1,3 +1,65 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer components {
+    .card {
+        @apply rounded-xl border border-slate-200/70 bg-white shadow-card;
+    }
+
+    .input {
+        @apply block w-full rounded-lg border-slate-200 bg-white text-sm text-slate-800 shadow-sm placeholder:text-slate-400 focus:border-brand-500 focus:ring-brand-500;
+    }
+
+    .label {
+        @apply mb-1.5 block text-xs font-semibold text-slate-600;
+    }
+
+    .btn {
+        @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .btn-primary {
+        @apply btn bg-brand-900 text-white hover:bg-brand-800 focus:ring-brand-600;
+    }
+
+    .btn-secondary {
+        @apply btn border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 focus:ring-brand-500;
+    }
+
+    .btn-danger {
+        @apply btn bg-red-600 text-white hover:bg-red-500 focus:ring-red-500;
+    }
+
+    .tbl {
+        @apply min-w-full text-sm;
+    }
+
+    .tbl thead th {
+        @apply whitespace-nowrap bg-brand-900 px-4 py-3.5 text-left text-[11px] font-bold uppercase tracking-wider text-white;
+    }
+
+    .tbl tbody tr {
+        @apply border-b border-slate-100 transition last:border-0 hover:bg-brand-50/40;
+    }
+
+    .tbl tbody td {
+        @apply px-4 py-3.5 text-slate-600;
+    }
+
+    .link-action {
+        @apply text-sm font-medium text-brand-700 hover:text-brand-900 hover:underline;
+    }
+
+    .badge {
+        @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold;
+    }
+
+    .tab-pill {
+        @apply rounded-lg px-4 py-2 text-sm font-semibold text-slate-500 transition hover:text-brand-800;
+    }
+
+    .tab-pill-active {
+        @apply bg-brand-900 text-white hover:text-white;
+    }
+}

@@ -12,7 +12,7 @@ function toggle() {
 </script>
 
 <template>
-    <button type="button" class="ms-3 hover:underline" :class="active ? 'text-red-600' : 'text-teal-700'" @click="toggle">
+    <button type="button" class="ms-3 text-sm font-medium hover:underline" :class="active ? 'text-red-600' : 'text-brand-700'" @click="toggle">
         {{ active ? 'Nonaktifkan' : 'Aktifkan' }}
     </button>
 </template>

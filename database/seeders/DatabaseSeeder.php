@@ -10,7 +10,7 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call([UnitSeeder::class, AkunSeeder::class, SatuanSeeder::class]);
+        $this->call([UnitSeeder::class, AkunSeeder::class, SatuanSeeder::class, TahunAnggaranSeeder::class]);
 
         // Akun Admin Umper awal; email dan kata sandi diatur di .env.
         $password = env('SEED_PASSWORD', 'password');

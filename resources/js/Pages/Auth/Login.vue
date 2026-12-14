@@ -1,31 +1,23 @@
 <script setup>
 import Checkbox from '@/Components/Checkbox.vue';
 import GuestLayout from '@/Layouts/GuestLayout.vue';
+import Icon from '@/Components/Icon.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
-import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
 
 defineProps({
-    canResetPassword: {
-        type: Boolean,
-    },
-    status: {
-        type: String,
-    },
+    canResetPassword: Boolean,
+    status: String,
 });
 
-const form = useForm({
-    email: '',
-    password: '',
-    remember: false,
-});
+const form = useForm({ email: '', password: '', remember: false });
+const lihat = ref(false);
 
 const submit = () => {
-    form.post(route('login'), {
-        onFinish: () => form.reset('password'),
-    });
+    form.post(route('login'), { onFinish: () => form.reset('password') });
 };
 </script>
 
@@ -33,68 +25,41 @@ const submit = () => {
     <GuestLayout>
         <Head title="Masuk" />
 
-        <div v-if="status" class="mb-4 text-sm font-medium text-green-600">
-            {{ status }}
-        </div>
+        <p class="text-[11px] font-bold uppercase tracking-[0.2em] text-brand-600">Selamat datang kembali</p>
+        <h2 class="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">Masuk ke SIRENA</h2>
+        <p class="mt-2 text-sm text-slate-500">Gunakan email atau NIP yang terdaftar untuk melanjutkan.</p>
 
-        <form @submit.prevent="submit">
+        <div v-if="status" class="mt-6 rounded-lg bg-brand-50 px-4 py-3 text-sm font-medium text-brand-700">{{ status }}</div>
+
+        <form class="mt-8 space-y-5" @submit.prevent="submit">
             <div>
                 <InputLabel for="email" value="Email atau NIP" />
-
-                <TextInput
-                    id="email"
-                    type="text"
-                    class="mt-1 block w-full"
-                    v-model="form.email"
-                    required
-                    autofocus
-                    autocomplete="username"
-                />
-
+                <TextInput id="email" v-model="form.email" type="text" class="py-3" required autofocus autocomplete="username" placeholder="nama@ppsdmap.go.id" />
                 <InputError class="mt-2" :message="form.errors.email" />
             </div>
 
-            <div class="mt-4">
-                <InputLabel for="password" value="Kata sandi" />
-
-                <TextInput
-                    id="password"
-                    type="password"
-                    class="mt-1 block w-full"
-                    v-model="form.password"
-                    required
-                    autocomplete="current-password"
-                />
-
+            <div>
+                <div class="flex items-center justify-between">
+                    <InputLabel for="password" value="Kata sandi" />
+                    <Link v-if="canResetPassword" :href="route('password.request')" class="mb-1.5 text-xs font-semibold text-brand-700 hover:underline">Lupa kata sandi?</Link>
+                </div>
+                <div class="relative">
+                    <TextInput id="password" v-model="form.password" :type="lihat ? 'text' : 'password'" class="py-3 pr-11" required autocomplete="current-password" />
+                    <button type="button" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-brand-700" :title="lihat ? 'Sembunyikan' : 'Tampilkan'" @click="lihat = !lihat">
+                        <Icon :name="lihat ? 'eyeOff' : 'eye'" class="h-5 w-5" />
+                    </button>
+                </div>
                 <InputError class="mt-2" :message="form.errors.password" />
             </div>
 
-            <div class="mt-4 block">
-                <label class="flex items-center">
-                    <Checkbox name="remember" v-model:checked="form.remember" />
-                    <span class="ms-2 text-sm text-gray-600"
-                        >Ingat saya</span
-                    >
-                </label>
-            </div>
+            <label class="flex items-center gap-2">
+                <Checkbox v-model:checked="form.remember" name="remember" />
+                <span class="text-sm text-slate-600">Ingat saya</span>
+            </label>
 
-            <div class="mt-4 flex items-center justify-end">
-                <Link
-                    v-if="canResetPassword"
-                    :href="route('password.request')"
-                    class="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2"
-                >
-                    Lupa kata sandi?
-                </Link>
-
-                <PrimaryButton
-                    class="ms-4"
-                    :class="{ 'opacity-25': form.processing }"
-                    :disabled="form.processing"
-                >
-                    Masuk
-                </PrimaryButton>
-            </div>
+            <button class="btn-primary w-full py-3" :disabled="form.processing">
+                Masuk <Icon name="arrowRight" class="h-4 w-4" />
+            </button>
         </form>
     </GuestLayout>
 </template>

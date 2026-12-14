@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\TahunAnggaran;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -32,8 +33,16 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'auth' => [
-                'user' => $request->user()?->only(['id', 'name', 'email', 'nip', 'role', 'role_label', 'unit_id']),
+                'user' => $request->user()
+                    ? $request->user()->only(['id', 'name', 'email', 'nip', 'role', 'role_label', 'unit_id'])
+                        + ['unit' => $request->user()->unit?->kode ?? $request->user()->unit?->nama]
+                    : null,
             ],
+            'tahunAnggaran' => fn () => $request->user() ? [
+                'current' => TahunAnggaran::current(),
+                'list' => TahunAnggaran::orderByDesc('tahun')->get(['id', 'tahun', 'status']),
+            ] : null,
+            'tahunDefault' => fn () => $request->user() ? null : TahunAnggaran::where('is_default', true)->value('tahun'),
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
             ],

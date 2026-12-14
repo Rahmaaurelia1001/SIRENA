@@ -1,5 +1,6 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import PageHeader from '@/Components/PageHeader.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import Modal from '@/Components/Modal.vue';
@@ -8,13 +9,13 @@ import ReferensiTabs from '@/Components/ReferensiTabs.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
 import StatusToggle from '@/Components/StatusToggle.vue';
 import TextInput from '@/Components/TextInput.vue';
-import { Head, useForm } from '@inertiajs/vue3';
+import { useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
 const props = defineProps({ induk: Array, jenis: Object });
 
 const byRole = (users, role) => users.filter((u) => u.role === role).map((u) => u.name).join(', ') || '-';
-const select = 'mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-teal-500 focus:ring-teal-500';
+const select = 'input';
 
 const show = ref(false);
 const editing = ref(null);
@@ -39,69 +40,59 @@ function submit() {
 </script>
 
 <template>
-    <Head title="Referensi Unit" />
+    <AuthenticatedLayout title="Referensi">
+        <PageHeader eyebrow="Master data" title="Referensi" subtitle="Kelola unit, akun BAS, jenis belanja, dan satuan yang dipakai di seluruh SIRENA.">
+            <template #actions>
+                <button class="btn-secondary" @click="open({ jenis: 'bidang' })">+ Bidang/Bagian</button>
+                <button class="btn-primary" @click="open()">+ Unit</button>
+            </template>
+        </PageHeader>
 
-    <AuthenticatedLayout>
-        <template #header>
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <h2 class="text-xl font-semibold leading-tight text-gray-800">Referensi</h2>
+        <div class="card overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
                 <ReferensiTabs />
+                <p class="text-xs text-slate-400">{{ induk.length }} bidang/bagian · {{ induk.reduce((n, b) => n + b.children.length, 0) }} unit</p>
             </div>
-        </template>
-
-        <div class="py-6">
-            <div class="mx-auto max-w-7xl space-y-5 sm:px-6 lg:px-8">
-                <div class="flex justify-end gap-3">
-                    <SecondaryButton @click="open({ jenis: 'bidang' })">+ Bidang/Bagian</SecondaryButton>
-                    <PrimaryButton @click="open()">+ Unit Kerja</PrimaryButton>
-                </div>
-
-                <div v-for="b in induk" :key="b.id" class="overflow-hidden bg-white shadow-sm sm:rounded-lg" :class="{ 'opacity-60': !b.is_active }">
-                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-lime-300 bg-teal-50 px-5 py-3">
-                        <p class="font-semibold text-teal-800">
-                            {{ b.nama }} <span v-if="!b.is_active" class="text-xs font-normal text-red-600">(nonaktif)</span>
-                        </p>
-                        <div class="flex items-center text-sm text-gray-600">
-                            <span>Pimpinan: <span class="font-medium">{{ byRole(b.users, 'kabid') }}</span></span>
-                            <button class="ms-4 text-teal-700 hover:underline" @click="open(b)">Ubah</button>
-                            <StatusToggle :active="b.is_active" :href="route('admin.ref.units.toggle', b.id)" :name="b.nama" />
-                        </div>
-                    </div>
-                    <table class="w-full table-fixed text-sm">
-                        <thead class="text-left text-gray-500">
-                            <tr>
-                                <th class="w-24 px-5 py-2 font-medium">Kode</th>
-                                <th class="w-[34%] px-5 py-2 font-medium">Unit</th>
-                                <th class="w-[18%] px-5 py-2 font-medium">PIC</th>
-                                <th class="px-5 py-2 font-medium">Disetujui oleh</th>
-                                <th class="w-44 px-5 py-2"></th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-100">
-                            <tr v-for="u in b.children" :key="u.id" :class="{ 'opacity-50': !u.is_active }">
-                                <td class="px-5 py-2 font-semibold text-teal-700">{{ u.kode }}</td>
-                                <td class="px-5 py-2 text-gray-800">{{ u.nama }}</td>
-                                <td class="px-5 py-2 text-gray-600">{{ byRole(u.users, 'pic') }}</td>
-                                <td class="px-5 py-2 text-gray-600">Pimpinan {{ u.approver_unit ? u.approver_unit.nama : b.nama }}</td>
-                                <td class="whitespace-nowrap px-5 py-2 text-right">
-                                    <button class="text-teal-700 hover:underline" @click="open(u)">Ubah</button>
-                                    <StatusToggle :active="u.is_active" :href="route('admin.ref.units.toggle', u.id)" :name="u.nama" />
-                                </td>
-                            </tr>
-                            <tr v-if="!b.children.length">
-                                <td colspan="5" class="px-5 py-3 text-gray-400">
-                                    Belum ada unit. <button class="text-teal-700 hover:underline" @click="open(null, b.id)">Tambah unit</button>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+            <div class="overflow-x-auto">
+                <table class="tbl table-fixed">
+                    <thead>
+                        <tr><th class="w-28">Kode</th><th class="w-[32%]">Nama unit</th><th class="w-[18%]">PIC</th><th>Penyetuju RAB</th><th class="w-44"></th></tr>
+                    </thead>
+                    <tbody v-for="b in induk" :key="b.id">
+                        <tr class="bg-brand-50/60" :class="{ 'opacity-60': !b.is_active }">
+                            <td colspan="2" class="!py-2.5">
+                                <span class="text-xs font-bold uppercase tracking-wider text-brand-800">{{ b.nama }}</span>
+                                <span v-if="!b.is_active" class="badge ms-2 bg-red-50 text-red-600">Nonaktif</span>
+                            </td>
+                            <td colspan="2" class="!py-2.5 text-xs text-slate-500">Pimpinan: <span class="font-semibold text-slate-700">{{ byRole(b.users, 'kabid') }}</span></td>
+                            <td class="whitespace-nowrap !py-2.5 text-right">
+                                <button class="link-action" @click="open(b)">Ubah</button>
+                                <StatusToggle :active="b.is_active" :href="route('admin.ref.units.toggle', b.id)" :name="b.nama" />
+                            </td>
+                        </tr>
+                        <tr v-for="u in b.children" :key="u.id" :class="{ 'opacity-50': !u.is_active }">
+                            <td class="font-bold text-brand-700">{{ u.kode }}</td>
+                            <td class="text-slate-800">{{ u.nama }}</td>
+                            <td>{{ byRole(u.users, 'pic') }}</td>
+                            <td>
+                                <span :class="u.approver_unit ? 'badge bg-lime-100 text-lime-800' : ''">Pimpinan {{ u.approver_unit ? u.approver_unit.nama : b.nama }}</span>
+                            </td>
+                            <td class="whitespace-nowrap text-right">
+                                <button class="link-action" @click="open(u)">Ubah</button>
+                                <StatusToggle :active="u.is_active" :href="route('admin.ref.units.toggle', u.id)" :name="u.nama" />
+                            </td>
+                        </tr>
+                        <tr v-if="!b.children.length">
+                            <td colspan="5" class="text-slate-400">Belum ada unit. <button class="link-action" @click="open(null, b.id)">Tambah unit</button></td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </div>
 
         <Modal :show="show" @close="show = false">
-            <form class="space-y-4 p-6" @submit.prevent="submit">
-                <h3 class="text-lg font-semibold text-gray-800">{{ editing?.id ? 'Ubah' : 'Tambah' }} {{ form.jenis === 'unit' ? 'Unit Kerja' : 'Bidang/Bagian' }}</h3>
+            <form class="space-y-4 p-7" @submit.prevent="submit">
+                <h3 class="text-lg font-bold text-slate-900">{{ editing?.id ? 'Ubah' : 'Tambah' }} {{ form.jenis === 'unit' ? 'Unit Kerja' : 'Bidang/Bagian' }}</h3>
                 <div class="grid gap-4 sm:grid-cols-3">
                     <div>
                         <InputLabel value="Kode unit" />

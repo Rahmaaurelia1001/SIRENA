@@ -1,5 +1,6 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import PageHeader from '@/Components/PageHeader.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import Modal from '@/Components/Modal.vue';
@@ -7,7 +8,7 @@ import PrimaryButton from '@/Components/PrimaryButton.vue';
 import ReferensiTabs from '@/Components/ReferensiTabs.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
-import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import { router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 defineProps({ items: Array });
@@ -37,53 +38,40 @@ function hapus(j) {
 </script>
 
 <template>
-    <Head title="Referensi Jenis Belanja" />
+    <AuthenticatedLayout title="Referensi">
+        <PageHeader eyebrow="Master data" title="Referensi" subtitle="Kelola unit, akun BAS, jenis belanja, dan satuan yang dipakai di seluruh SIRENA.">
+            <template #actions>
+                <button class="btn-primary" @click="open()">+ Jenis Belanja</button>
+            </template>
+        </PageHeader>
 
-    <AuthenticatedLayout>
-        <template #header>
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <h2 class="text-xl font-semibold leading-tight text-gray-800">Referensi</h2>
+        <div v-if="errors.hapus" class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ errors.hapus }}</div>
+        <div class="card overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
                 <ReferensiTabs />
+                <p class="text-xs text-slate-400">Akun baru otomatis masuk jenis belanja yang awalannya cocok dengan kode akun.</p>
             </div>
-        </template>
-
-        <div class="py-6">
-            <div class="mx-auto max-w-4xl space-y-4 sm:px-6 lg:px-8">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <p class="text-sm text-gray-600">Akun baru otomatis masuk jenis belanja yang awalannya cocok dengan kode akun.</p>
-                    <PrimaryButton @click="open()">+ Tambah</PrimaryButton>
-                </div>
-                <div v-if="errors.hapus" class="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ errors.hapus }}</div>
-
-                <div class="overflow-x-auto bg-white shadow-sm sm:rounded-lg">
-                    <table class="min-w-full divide-y divide-gray-200 text-sm">
-                        <thead class="bg-teal-600 text-left text-white">
-                            <tr>
-                                <th class="px-4 py-3 font-semibold">Jenis belanja</th>
-                                <th class="px-4 py-3 font-semibold">Awalan kode akun</th>
-                                <th class="px-4 py-3 font-semibold">Jumlah akun</th>
-                                <th class="px-4 py-3"></th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-100">
-                            <tr v-for="j in items" :key="j.id">
-                                <td class="px-4 py-2 font-medium text-gray-800">{{ j.nama }}</td>
-                                <td class="px-4 py-2 font-mono text-teal-700">{{ j.awalan }}xxxx</td>
-                                <td class="px-4 py-2 text-gray-600">{{ j.akuns_count }}</td>
-                                <td class="whitespace-nowrap px-4 py-2 text-right">
-                                    <button class="text-teal-700 hover:underline" @click="open(j)">Ubah</button>
-                                    <button class="ms-3 text-red-600 hover:underline" @click="hapus(j)">Hapus</button>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+            <div class="overflow-x-auto">
+                <table class="tbl">
+                    <thead><tr><th>Jenis belanja</th><th>Awalan kode akun</th><th>Jumlah akun</th><th class="w-44"></th></tr></thead>
+                    <tbody>
+                        <tr v-for="j in items" :key="j.id">
+                            <td class="font-semibold text-slate-800">{{ j.nama }}</td>
+                            <td><span class="font-mono font-bold text-brand-700">{{ j.awalan }}</span><span class="font-mono text-slate-300">xxxx</span></td>
+                            <td>{{ j.akuns_count }} akun</td>
+                            <td class="whitespace-nowrap text-right">
+                                <button class="link-action" @click="open(j)">Ubah</button>
+                                <button class="ms-3 text-sm font-medium text-red-600 hover:underline" @click="hapus(j)">Hapus</button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </div>
 
         <Modal :show="show" @close="show = false" max-width="md">
-            <form class="space-y-4 p-6" @submit.prevent="submit">
-                <h3 class="text-lg font-semibold text-gray-800">{{ editing ? 'Ubah' : 'Tambah' }} Jenis Belanja</h3>
+            <form class="space-y-4 p-7" @submit.prevent="submit">
+                <h3 class="text-lg font-bold text-slate-900">{{ editing ? 'Ubah' : 'Tambah' }} Jenis Belanja</h3>
                 <div>
                     <InputLabel value="Nama" />
                     <TextInput v-model="form.nama" class="mt-1 block w-full" required />
