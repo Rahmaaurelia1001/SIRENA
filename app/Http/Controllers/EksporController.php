@@ -10,6 +10,9 @@ use App\Models\TahunAnggaran;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Ekspor;
+use App\Services\Laporan\LaporanBuilder;
+use App\Services\Laporan\LaporanData;
+use App\Services\Laporan\Penulis;
 use App\Services\RabWorkflow;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -20,25 +23,86 @@ class EksporController extends Controller
 {
     public function __construct(private Ekspor $ekspor, private RabWorkflow $alur) {}
 
-    /** Halaman Laporan & Unduh. */
+    /** Halaman Laporan & Unduh: pilih laporan, sumber, filter, dan format. */
     public function index(Request $request): Response
     {
         $user = $request->user();
         $ta = TahunAnggaran::current();
+        $d = new LaporanData($ta);
+        $terlihat = $this->unitTerlihat($user);
+
+        $units = Unit::where('jenis', 'unit')->when($terlihat !== null, fn ($q) => $q->whereIn('id', $terlihat))->orderBy('kode')->get(['id', 'kode', 'nama', 'parent_id']);
+        $bidang = Unit::whereIn('id', $units->pluck('parent_id')->filter())->orderBy('nama')->get(['id', 'nama']);
 
         $rabs = Rab::where('tahun_anggaran_id', $ta?->id)
-            ->whereIn('unit_id', $this->unitTerlihat($user) ?? Unit::pluck('id'))
+            ->whereIn('unit_id', $terlihat ?? Unit::pluck('id'))
             ->with(['subKomponen:id,kode,uraian,urutan', 'unit:id,kode'])
             ->get()->sortBy(fn ($r) => [$r->unit->kode, $r->subKomponen->urutan])->values()
             ->map(fn ($r) => ['id' => $r->id, 'unit' => $r->unit->kode, 'kode' => $r->subKomponen->kode, 'uraian' => $r->subKomponen->uraian, 'status_label' => $r->status_label, 'status' => $r->status, 'total' => $r->total]);
 
         return Inertia::render('Laporan/Index', [
             'ta' => $ta?->only('tahun'),
+            'jenisLaporan' => LaporanBuilder::JENIS,
+            'sumberList' => $d->sumberList(),
+            'units' => $units,
+            'bidang' => $bidang,
+            'kode' => $d->kode->whereIn('level', ['kegiatan', 'kro', 'ro', 'komponen', 'sub_komponen'])
+                ->when($terlihat !== null, fn ($c) => $c->filter(fn ($k) => $k->level !== 'sub_komponen' || in_array($k->unit_id, $terlihat)))
+                ->map(fn ($k) => ['id' => $k->id, 'level' => $k->level, 'kode' => $k->kode, 'uraian' => $k->uraian])->values(),
+            'akuns' => $d->akun->where('is_active', true)->sortBy('kode')->map(fn ($a) => ['id' => $a->id, 'kode' => $a->kode, 'uraian' => $a->uraian])->values(),
+            'jenisBelanja' => $d->jenis->map(fn ($j) => ['id' => $j->id, 'nama' => $j->nama])->values(),
+            'sumberDana' => $d->sd->map(fn ($k, $id) => ['id' => $id, 'kode' => $k])->values(),
             'rabs' => $rabs,
-            'versis' => PaguVersi::where('tahun_anggaran_id', $ta?->id)->orderBy('id')->get(['id', 'tahap', 'label', 'status']),
-            'bisaRekap' => $user->isAdmin() || $user->role === User::ROLE_PIMPINAN,
-            'statusRekap' => PemeriksaanController::STATUS_REKAP,
+            'semuaUnit' => $terlihat === null,
         ]);
+    }
+
+    private function laporanDari(Request $request): array
+    {
+        $v = $request->validate([
+            'jenis' => ['required', 'in:'.implode(',', array_keys(LaporanBuilder::JENIS))],
+            'sumber' => ['required', 'string', 'max:30'],
+            'unit' => ['array'], 'unit.*' => ['integer'],
+            'bidang' => ['nullable', 'integer'],
+            'kode' => ['nullable', 'integer'],
+            'akun' => ['array'], 'akun.*' => ['integer'],
+            'jenis_belanja' => ['array'], 'jenis_belanja.*' => ['integer'],
+            'sd' => ['array'], 'sd.*' => ['integer'],
+        ]);
+        $ta = TahunAnggaran::current();
+        $d = new LaporanData($ta);
+        $f = ['unit' => $v['unit'] ?? [], 'bidang' => $v['bidang'] ?? null, 'kode' => $v['kode'] ?? null, 'akun' => $v['akun'] ?? [], 'jenis' => $v['jenis_belanja'] ?? [], 'sd' => $v['sd'] ?? []];
+        $terlihat = $this->unitTerlihat($request->user());
+
+        return [$d, $v['jenis'], $v['sumber'], $f, $terlihat, $ta];
+    }
+
+    /** Ringkasan cepat hasil filter sebelum diunduh. */
+    public function pratinjau(Request $request)
+    {
+        [$d, $jenis, $sumber, $f, $terlihat] = $this->laporanDari($request);
+        $items = in_array($jenis, ['perbandingan', 'semua_tahap'], true) ? collect() : $d->items($sumber, $f, $terlihat);
+
+        return response()->json([
+            'item' => $items->count(),
+            'total' => $items->sum('jumlah'),
+            'unit' => $items->pluck('unit_id')->unique()->count(),
+            'subKomponen' => $items->pluck('sub_komponen_id')->unique()->count(),
+            'perJenis' => $items->groupBy('jenis_belanja_id')->map(fn ($g, $id) => ['nama' => $d->jenis[$id]->nama ?? 'Lainnya', 'total' => $g->sum('jumlah')])->values(),
+            'keterangan' => $d->keterangan($sumber, $f),
+        ]);
+    }
+
+    public function unduh(Request $request)
+    {
+        [$d, $jenis, $sumber, $f, $terlihat, $ta] = $this->laporanDari($request);
+        $format = $request->input('format') === 'pdf' ? 'pdf' : 'excel';
+        $tabel = (new LaporanBuilder($d))->susun($jenis, $sumber, $f, $terlihat);
+        $nama = LaporanBuilder::JENIS[$jenis].' TA '.$ta->tahun;
+
+        \App\Models\Aktivitas::catat('unduh', "Mengunduh {$nama} ({$format}) · ".implode(' · ', $d->keterangan($sumber, $f)));
+
+        return $format === 'pdf' ? app(Penulis::class)->pdf($tabel, $nama) : app(Penulis::class)->excel($tabel, $nama);
     }
 
     public function rabExcel(Request $request, Rab $rab)

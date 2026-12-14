@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AkunController;
 use App\Http\Controllers\Admin\JenisBelanjaController;
 use App\Http\Controllers\Admin\KodeAnggaranController;
 use App\Http\Controllers\Admin\LookupController;
+use App\Http\Controllers\Admin\PengaturanController;
 use App\Http\Controllers\Admin\SatuanController;
 use App\Http\Controllers\Admin\UnitController;
 use App\Http\Controllers\Admin\UserController;
@@ -36,6 +37,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/pemeriksaan', [PemeriksaanController::class, 'index'])->middleware('role:admin')->name('pemeriksaan.index');
     Route::get('/rekap', [PemeriksaanController::class, 'rekap'])->middleware('role:admin,pimpinan')->name('rekap.index');
     Route::get('/laporan', [EksporController::class, 'index'])->name('laporan.index');
+    Route::get('/laporan/pratinjau', [EksporController::class, 'pratinjau'])->name('laporan.pratinjau');
+    Route::get('/laporan/unduh', [EksporController::class, 'unduh'])->name('laporan.unduh');
     Route::get('/unduh/rab/{rab}.xlsx', [EksporController::class, 'rabExcel'])->name('unduh.rab.excel');
     Route::get('/unduh/rab/{rab}.pdf', [EksporController::class, 'rabPdf'])->name('unduh.rab.pdf');
     Route::get('/unduh/pagu/{versi}.xlsx', [EksporController::class, 'paguExcel'])->name('unduh.pagu.excel');
@@ -49,6 +52,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/pagu/versi/{versi}/tetapkan', [PaguController::class, 'tetapkan'])->name('pagu.versi.tetapkan');
         Route::delete('/pagu/versi/{versi}', [PaguController::class, 'hapus'])->name('pagu.versi.destroy');
     });
+    Route::get('/admin/pengaturan', [PengaturanController::class, 'edit'])->middleware('role:admin')->name('admin.pengaturan');
+    Route::put('/admin/pengaturan', [PengaturanController::class, 'update'])->middleware('role:admin')->name('admin.pengaturan.update');
     Route::get('/admin/aktivitas', [PemeriksaanController::class, 'aktivitas'])->middleware('role:admin')->name('admin.aktivitas');
 
     Route::post('/tahun-anggaran/pilih', [TahunAnggaranController::class, 'pilih'])->name('ta.pilih');

@@ -15,7 +15,7 @@ watch(f, (v) => {
     t = setTimeout(() => router.get(route('admin.aktivitas'), Object.fromEntries(Object.entries(v).filter(([, x]) => x)), { preserveState: true, replace: true }), 300);
 }, { deep: true });
 
-const aksiList = { masuk: 'Masuk', tambah: 'Tambah', ubah: 'Ubah', hapus: 'Hapus', ajukan: 'Ajukan', tarik: 'Tarik', setujui: 'Setujui', kembalikan: 'Kembalikan', terima: 'Terima', impor: 'Impor' };
+const aksiList = { masuk: 'Masuk', tambah: 'Tambah', ubah: 'Ubah', hapus: 'Hapus', ajukan: 'Ajukan', tarik: 'Tarik', setujui: 'Setujui', kembalikan: 'Kembalikan', terima: 'Terima', impor: 'Impor', unduh: 'Unduh' };
 const warna = {
     hapus: 'bg-red-50 text-red-600', kembalikan: 'bg-red-50 text-red-600', tambah: 'bg-brand-50 text-brand-700', ubah: 'bg-amber-50 text-amber-700',
     setujui: 'bg-lime-100 text-lime-800', terima: 'bg-brand-900 text-lime-300', ajukan: 'bg-sky-50 text-sky-700',

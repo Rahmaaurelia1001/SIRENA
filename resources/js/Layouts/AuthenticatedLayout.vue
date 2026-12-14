@@ -41,6 +41,7 @@ const sections = computed(() => {
                 { label: 'Pengguna', icon: 'users', route: 'admin.users.index', match: 'admin.users.*' },
                 { label: 'Referensi', icon: 'database', route: 'admin.ref.units.index', match: 'admin.ref.*' },
                 { label: 'Tahun Anggaran', icon: 'calendar', route: 'admin.ta.index', match: 'admin.ta.*' },
+                { label: 'Pengaturan', icon: 'tag', route: 'admin.pengaturan', match: 'admin.pengaturan*' },
                 { label: 'Log Aktivitas', icon: 'activity', route: 'admin.aktivitas', match: 'admin.aktivitas' },
             ],
         });
