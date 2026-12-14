@@ -13,6 +13,7 @@ use App\Models\TahunAnggaran;
 use App\Models\User;
 use App\Services\RabCalculator;
 use App\Services\RabWorkflow;
+use App\Services\SalinRab;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -79,7 +80,7 @@ class RabController extends Controller
         return redirect()->route('rab.show', $rab);
     }
 
-    public function show(Request $request, Rab $rab): Response
+    public function show(Request $request, Rab $rab, SalinRab $salin): Response
     {
         $user = $request->user();
         abort_unless($user->isAdmin() || $rab->unit_id === $user->unit_id || $this->alur->penyetuju($user, $rab) || $user->role === User::ROLE_PIMPINAN, 403);
@@ -102,6 +103,15 @@ class RabController extends Controller
                 'total' => $l->total,
                 'waktu' => $l->created_at,
             ]),
+            'catatans' => $rab->catatans()->with('user:id,name,role', 'penyelesai:id,name')->get()->map(fn ($c) => [
+                'id' => $c->id, 'rab_rincian_id' => $c->rab_rincian_id, 'isi' => $c->isi, 'oleh' => $c->user?->name, 'peran' => $c->user?->role_label,
+                'user_id' => $c->user_id, 'waktu' => $c->created_at, 'selesai' => (bool) $c->selesai_at, 'selesai_oleh' => $c->penyelesai?->name,
+            ]),
+            'bolehMencatat' => RabPendukungController::bolehMencatat($user, $rab, $this->alur),
+            'lampirans' => $rab->lampirans()->with('user:id,name')->get()->map(fn ($l) => ['id' => $l->id, 'nama' => $l->nama, 'ukuran' => $l->ukuran, 'oleh' => $l->user?->name, 'waktu' => $l->created_at]),
+            'bolehLampir' => ($user->role === User::ROLE_PIC && $user->unit_id === $rab->unit_id && $rab->bisaDiedit()) || $user->isAdmin(),
+            'salinTersedia' => $this->bisaEdit($user, $rab) && $user->role === User::ROLE_PIC && ! $rab->rincians()->exists()
+                ? (fn ($s) => $s ? collect($s)->except('baris') : null)($salin->sumber($rab)) : null,
             'akuns' => Akun::where('is_active', true)->with('jenisBelanja:id,nama')->orderBy('kode')->get(['id', 'kode', 'uraian', 'jenis_belanja_id']),
             'satuans' => Satuan::where('is_active', true)->orderBy('kode')->pluck('kode'),
             'sumberDanas' => SumberDana::where('is_active', true)->orderByDesc('is_default')->orderBy('kode')->get(['id', 'kode', 'is_default']),
@@ -180,6 +190,7 @@ class RabController extends Controller
                 'harga_satuan' => ['required', 'integer', 'min:0'],
                 'sumber_dana_id' => ['required', Rule::exists('sumber_danas', 'id')],
                 'kppn_id' => ['nullable', Rule::exists('kppns', 'id')],
+                'peran' => ['nullable', 'in:utama,pendukung'],
                 'catatan' => ['nullable', 'string', 'max:255'],
             ],
             default => abort(422, 'Jenis baris tidak dikenal.'),

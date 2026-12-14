@@ -15,6 +15,7 @@ use App\Http\Controllers\PemeriksaanController;
 use App\Http\Controllers\PersetujuanController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RabController;
+use App\Http\Controllers\RabPendukungController;
 use App\Http\Controllers\TahunAnggaranController;
 use Illuminate\Support\Facades\Route;
 
@@ -32,6 +33,14 @@ Route::middleware('auth')->group(function () {
     Route::post('/rab/{rab}/baris', [RabController::class, 'tambahBaris'])->name('rab.baris.store');
     Route::put('/rab/{rab}/baris/{baris}', [RabController::class, 'ubahBaris'])->name('rab.baris.update');
     Route::delete('/rab/{rab}/baris/{baris}', [RabController::class, 'hapusBaris'])->name('rab.baris.destroy');
+    Route::post('/rab/{rab}/catatan', [RabPendukungController::class, 'catatanStore'])->name('rab.catatan.store');
+    Route::patch('/rab/{rab}/catatan/{catatan}', [RabPendukungController::class, 'catatanSelesai'])->name('rab.catatan.selesai');
+    Route::delete('/rab/{rab}/catatan/{catatan}', [RabPendukungController::class, 'catatanHapus'])->name('rab.catatan.destroy');
+    Route::post('/rab/{rab}/lampiran', [RabPendukungController::class, 'lampiranStore'])->name('rab.lampiran.store');
+    Route::get('/rab/{rab}/lampiran/{lampiran}', [RabPendukungController::class, 'lampiranUnduh'])->name('rab.lampiran.show');
+    Route::delete('/rab/{rab}/lampiran/{lampiran}', [RabPendukungController::class, 'lampiranHapus'])->name('rab.lampiran.destroy');
+    Route::post('/rab/{rab}/salin', [RabPendukungController::class, 'salin'])->name('rab.salin');
+    Route::post('/notifikasi/baca', [RabPendukungController::class, 'notifikasiBaca'])->name('notifikasi.baca');
     Route::post('/rab/{rab}/{aksi}', [PersetujuanController::class, 'aksi'])->whereIn('aksi', ['ajukan', 'tarik', 'setujui', 'kembalikan', 'terima'])->name('rab.aksi');
     Route::get('/persetujuan', [PersetujuanController::class, 'index'])->middleware('role:kabid')->name('persetujuan.index');
     Route::get('/pemeriksaan', [PemeriksaanController::class, 'index'])->middleware('role:admin')->name('pemeriksaan.index');

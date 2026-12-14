@@ -62,6 +62,22 @@ const tenggat = computed(() => {
     };
 });
 
+// ---------- Notifikasi ----------
+const notif = computed(() => page.props.notifikasi ?? { belum: 0, daftar: [] });
+const notifBuka = ref(false);
+function toggleNotif() {
+    notifBuka.value = !notifBuka.value;
+    if (notifBuka.value && notif.value.belum) router.post(route('notifikasi.baca'), {}, { preserveScroll: true, preserveState: true, only: ['notifikasi'] });
+}
+const warnaNotif = { ajukan: 'bg-sky-500', setujui: 'bg-brand-600', kembalikan: 'bg-red-500', terima: 'bg-lime-500', catatan: 'bg-amber-500' };
+const sejak = (t) => {
+    const m = Math.round((Date.now() - new Date(t)) / 60000);
+    if (m < 1) return 'baru saja';
+    if (m < 60) return `${m} menit lalu`;
+    if (m < 1440) return `${Math.round(m / 60)} jam lalu`;
+    return new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+};
+
 function pilihTa(e) {
     router.post(route('ta.pilih'), { tahun_anggaran_id: e.target.value }, { preserveScroll: true });
 }
@@ -163,9 +179,27 @@ function pilihTa(e) {
                         </p>
                         <p class="truncate text-base font-bold text-slate-900">{{ title }}</p>
                     </div>
-                    <button class="relative rounded-xl border border-slate-200 bg-white p-2.5 text-slate-500 hover:text-brand-800" title="Notifikasi">
-                        <Icon name="bell" class="h-5 w-5" />
-                    </button>
+                    <div class="relative">
+                        <button class="relative rounded-xl border border-slate-200 bg-white p-2.5 text-slate-500 hover:text-brand-800" title="Notifikasi" @click="toggleNotif">
+                            <Icon name="bell" class="h-5 w-5" />
+                            <span v-if="notif.belum" class="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">{{ notif.belum > 9 ? '9+' : notif.belum }}</span>
+                        </button>
+                        <div v-if="notifBuka" class="fixed inset-0 z-30" @click="notifBuka = false" />
+                        <div v-if="notifBuka" class="absolute right-0 z-40 mt-2 w-[22rem] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+                            <p class="border-b border-slate-100 px-4 py-3 text-sm font-bold text-slate-800">Notifikasi</p>
+                            <div class="max-h-[26rem] overflow-y-auto">
+                                <Link v-for="n in notif.daftar" :key="n.kunci" :href="route('rab.show', n.rab_id)" class="flex gap-3 border-b border-slate-50 px-4 py-3 text-sm hover:bg-brand-50/60" :class="{ 'bg-lime-50/50': n.baru }" @click="notifBuka = false">
+                                    <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full" :class="warnaNotif[n.jenis] ?? 'bg-slate-300'"></span>
+                                    <span class="min-w-0">
+                                        <span class="block text-slate-700">{{ n.teks }}</span>
+                                        <span v-if="n.kutipan" class="mt-0.5 block truncate text-xs italic text-slate-500">“{{ n.kutipan }}”</span>
+                                        <span class="mt-0.5 block text-[11px] text-slate-400">{{ sejak(n.waktu) }}</span>
+                                    </span>
+                                </Link>
+                                <p v-if="!notif.daftar.length" class="px-4 py-10 text-center text-sm text-slate-400">Belum ada notifikasi.</p>
+                            </div>
+                        </div>
+                    </div>
                     <div class="hidden items-center gap-3 border-l border-slate-200 pl-4 sm:flex">
                         <div class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-900 text-xs font-bold text-lime-300">{{ initials }}</div>
                         <div class="leading-tight">

@@ -76,6 +76,16 @@ class Rab extends Model
         return $this->hasMany(RabLog::class)->latest('id');
     }
 
+    public function catatans(): HasMany
+    {
+        return $this->hasMany(RabCatatan::class)->latest('id');
+    }
+
+    public function lampirans(): HasMany
+    {
+        return $this->hasMany(RabLampiran::class)->latest('id');
+    }
+
     public function bisaDiedit(): bool
     {
         return in_array($this->status, self::BISA_DIEDIT, true);

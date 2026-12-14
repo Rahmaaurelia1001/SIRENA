@@ -124,6 +124,7 @@ class PaguService
                 'jumlah' => $r->jumlah,
                 'sumber_dana_id' => $r->sumber_dana_id,
                 'kppn_id' => $r->kppn_id,
+                'peran' => $r->peran,
                 'catatan' => $r->catatan,
                 'urutan' => ++$urutan,
                 'created_at' => now(),

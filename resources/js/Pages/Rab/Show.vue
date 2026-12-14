@@ -6,7 +6,7 @@ import InputLabel from '@/Components/InputLabel.vue';
 import Modal from '@/Components/Modal.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
-import { Link, router, useForm } from '@inertiajs/vue3';
+import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, ref } from 'vue';
 import { angka, hitungJumlah, hitungVolume, rupiah, statusWarna } from '@/rupiah';
 
@@ -21,7 +21,57 @@ const props = defineProps({
     kppns: Array,
     aksi: Array,
     riwayat: Array,
+    catatans: Array,
+    bolehMencatat: Boolean,
+    lampirans: Array,
+    bolehLampir: Boolean,
+    salinTersedia: Object,
 });
+
+const user = computed(() => usePage().props.auth.user);
+const kolomAksi = computed(() => props.bisaEdit || props.bolehMencatat);
+
+// ---------- Catatan pemeriksa per baris ----------
+const catatanPerBaris = computed(() => {
+    const m = {};
+    props.catatans.forEach((c) => (m[c.rab_rincian_id ?? 0] ??= []).push(c));
+    return m;
+});
+const catatanTerbuka = computed(() => props.catatans.filter((c) => !c.selesai).length);
+const catForm = useForm({ rab_rincian_id: null, isi: '' });
+const catBaris = ref(undefined); // undefined = tertutup, null = catatan umum, objek = baris
+function bukaCatatan(r = null) {
+    catForm.reset();
+    catForm.clearErrors();
+    catForm.rab_rincian_id = r?.id ?? null;
+    catBaris.value = r;
+}
+function simpanCatatan() {
+    catForm.post(route('rab.catatan.store', props.rab.id), { preserveScroll: true, onSuccess: () => (catBaris.value = undefined) });
+}
+const bolehTandai = computed(() => props.bolehMencatat || (user.value.role === 'pic' && user.value.unit_id === props.rab.unit_id));
+const tandaiCatatan = (c) => router.patch(route('rab.catatan.selesai', [props.rab.id, c.id]), {}, { preserveScroll: true });
+const hapusCatatan = (c) => confirm('Hapus catatan ini?') && router.delete(route('rab.catatan.destroy', [props.rab.id, c.id]), { preserveScroll: true });
+const labelBaris = (r) => (r.jenis === 'akun' ? `akun ${r.akun?.kode} ${r.akun?.uraian}` : `"${r.uraian}"`);
+
+// ---------- Lampiran ----------
+const unggah = ref(null);
+const lampForm = useForm({ berkas: [] });
+function kirimLampiran(e) {
+    lampForm.berkas = Array.from(e.target.files);
+    if (!lampForm.berkas.length) return;
+    lampForm.post(route('rab.lampiran.store', props.rab.id), { preserveScroll: true, forceFormData: true, onFinish: () => (unggah.value.value = '') });
+}
+const hapusLampiran = (l) => confirm(`Hapus lampiran "${l.nama}"?`) && router.delete(route('rab.lampiran.destroy', [props.rab.id, l.id]), { preserveScroll: true });
+const ukuran = (b) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+
+// ---------- Salin tahun lalu ----------
+const menyalin = ref(false);
+function salinTahunLalu() {
+    if (!confirm(`Salin ${props.salinTersedia.item} item dari ${props.salinTersedia.label} ke RAB ini?`)) return;
+    menyalin.value = true;
+    router.post(route('rab.salin', props.rab.id), {}, { preserveScroll: true, onFinish: () => (menyalin.value = false) });
+}
 
 // ---------- Alur persetujuan ----------
 const alurForm = useForm({ catatan: '' });
@@ -124,7 +174,7 @@ const sdDefault = props.sumberDanas.find((s) => s.is_default)?.id ?? props.sumbe
 const item = useForm({
     jenis: 'item', parent_id: null, uraian: '',
     f1_vol: '', f1_sat: '', f2_vol: '', f2_sat: '', f3_vol: '', f3_sat: '', f4_vol: '', f4_sat: '',
-    satuan: '', harga_satuan: '', sumber_dana_id: sdDefault, kppn_id: kppnDefault, catatan: '',
+    satuan: '', harga_satuan: '', sumber_dana_id: sdDefault, kppn_id: kppnDefault, peran: 'utama', catatan: '',
 });
 const editId = ref(null); // id baris yang diedit, atau 'baru-<parentId>'
 const faktorTampil = ref(1);
@@ -139,6 +189,7 @@ function mulaiItem(parent, row = null) {
     }
     item.sumber_dana_id = row?.sumber_dana_id ?? sdDefault;
     item.kppn_id = row?.kppn_id ?? kppnDefault;
+    item.peran = row?.peran ?? 'utama';
     faktorTampil.value = row ? Math.max(1, [1, 2, 3, 4].filter((i) => row[`f${i}_vol`]).length) : 1;
     editId.value = row ? row.id : `baru-${parent.id}`;
     nextTick(() => document.getElementById('item-uraian')?.focus());
@@ -256,6 +307,11 @@ const posisiBaru = computed(() => {
                     <p class="font-semibold text-slate-700">RAB masih kosong.</p>
                     <p class="mt-1 text-sm text-slate-500">Mulai dengan menambah akun belanja, lalu isi item di bawahnya.</p>
                     <button v-if="bisaEdit" class="btn-primary mt-4" @click="showAkun = true">+ Akun</button>
+                    <div v-if="salinTersedia" class="mx-auto mt-6 max-w-md rounded-xl border border-lime-300 bg-lime-50 p-4 text-left">
+                        <p class="text-sm font-bold text-brand-900">Mulai dari tahun lalu?</p>
+                        <p class="mt-1 text-xs text-slate-600">Ada {{ salinTersedia.label }} untuk sub komponen ini: {{ salinTersedia.item }} item, total {{ rupiah(salinTersedia.total) }}. Rinciannya bisa disalin lalu disesuaikan.</p>
+                        <button class="btn-secondary mt-3" :disabled="menyalin" @click="salinTahunLalu">Salin rincian tahun lalu</button>
+                    </div>
                 </div>
 
                 <div v-else class="overflow-x-auto">
@@ -268,7 +324,7 @@ const posisiBaru = computed(() => {
                                 <th class="w-32 !text-right">Harga satuan</th>
                                 <th class="w-36 !text-right">Jumlah</th>
                                 <th class="w-14">SD</th>
-                                <th v-if="bisaEdit" class="w-40"></th>
+                                <th v-if="kolomAksi" class="w-40"></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -283,6 +339,7 @@ const posisiBaru = computed(() => {
                                         <span v-else-if="r.jenis === 'kelompok'" class="font-semibold text-slate-800">{{ r.uraian }}</span>
                                         <template v-else>
                                             <span class="text-slate-700">- {{ r.uraian }}</span>
+                                            <span v-if="r.peran === 'pendukung'" class="ms-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500" title="Pendukung">P</span>
                                             <span v-if="r.catatan" class="block text-[11px] text-slate-400">{{ r.catatan }}</span>
                                         </template>
                                     </td>
@@ -291,20 +348,35 @@ const posisiBaru = computed(() => {
                                     <td class="text-right tabular-nums">{{ r.jenis === 'item' ? angka(r.harga_satuan) : '' }}</td>
                                     <td class="text-right font-semibold tabular-nums" :class="r.jenis === 'item' ? 'text-slate-800' : 'text-slate-900'">{{ angka(r.jumlah) }}</td>
                                     <td class="text-xs">{{ r.jenis === 'item' ? sumberDanas.find((s) => s.id === r.sumber_dana_id)?.kode : '' }}</td>
-                                    <td v-if="bisaEdit" class="whitespace-nowrap text-right text-xs">
-                                        <template v-if="r.jenis !== 'item'">
+                                    <td v-if="kolomAksi" class="whitespace-nowrap text-right text-xs">
+                                        <button v-if="bolehMencatat" class="me-2 font-semibold text-amber-600 hover:underline" @click="bukaCatatan(r)">Catat</button>
+                                        <template v-if="!bisaEdit" />
+                                        <template v-else-if="r.jenis !== 'item'">
                                             <button class="link-action" @click="mulaiItem(r)">+ Item</button>
                                             <button class="link-action ms-2" @click="bukaKelompok(r)">+ Kelompok</button>
                                             <button v-if="r.jenis === 'kelompok'" class="link-action ms-2" @click="bukaKelompok(null, r)">Ubah</button>
                                         </template>
                                         <button v-else class="link-action" @click="mulaiItem(null, r)">Ubah</button>
-                                        <button class="ms-2 font-medium text-red-600 hover:underline" @click="hapus(r)">Hapus</button>
+                                        <button v-if="bisaEdit" class="ms-2 font-medium text-red-600 hover:underline" @click="hapus(r)">Hapus</button>
+                                    </td>
+                                </tr>
+
+                                <!-- Catatan pemeriksa untuk baris ini -->
+                                <tr v-if="catatanPerBaris[r.id]?.length && editId !== r.id">
+                                    <td :colspan="kolomAksi ? 7 : 6" class="!py-1.5" :style="{ paddingLeft: 16 + r.depth * 22 + 'px' }">
+                                        <div v-for="c in catatanPerBaris[r.id]" :key="c.id" class="mb-1 flex items-start gap-2 rounded-lg px-3 py-1.5 text-xs" :class="c.selesai ? 'bg-slate-50 text-slate-400' : 'bg-amber-50 text-amber-900 ring-1 ring-amber-200'">
+                                            <Icon name="chat" class="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                            <span class="min-w-0 flex-1" :class="{ 'line-through': c.selesai }"><b>{{ c.oleh }}</b>: <span class="whitespace-pre-line">{{ c.isi }}</span></span>
+                                            <span class="shrink-0 text-[10px] opacity-70">{{ waktu(c.waktu) }}</span>
+                                            <button v-if="bolehTandai" class="shrink-0 font-semibold hover:underline" @click="tandaiCatatan(c)">{{ c.selesai ? 'Buka lagi' : 'Tandai selesai' }}</button>
+                                            <button v-if="c.user_id === user.id" class="shrink-0 text-red-600 hover:underline" @click="hapusCatatan(c)">Hapus</button>
+                                        </div>
                                     </td>
                                 </tr>
 
                                 <!-- Baris sunting (ubah item) -->
                                 <tr v-if="editId === r.id || posisiBaru?.setelah === r.id" class="bg-lime-50/60">
-                                    <td :colspan="bisaEdit ? 7 : 6" class="!p-0">
+                                    <td :colspan="kolomAksi ? 7 : 6" class="!p-0">
                                         <form class="space-y-3 border-y-2 border-lime-300 p-4" :style="{ paddingLeft: 16 + (editId === r.id ? r.depth : posisiBaru.depth) * 22 + 'px' }" @submit.prevent="simpanItem" @keydown.esc="batalItem">
                                             <div class="grid gap-3 md:grid-cols-[1fr_160px_150px_110px]">
                                                 <div>
@@ -358,6 +430,10 @@ const posisiBaru = computed(() => {
                                             </div>
                                             <InputError :message="item.errors.f1_vol || item.errors.f1_sat || item.errors.f2_vol || item.errors.f2_sat || item.errors.f3_vol || item.errors.f3_sat || item.errors.f4_vol || item.errors.f4_sat" />
                                             <div class="flex items-center gap-3">
+                                                <select v-model="item.peran" class="input !w-32 text-xs" title="Utama atau pendukung (kolom U/P di RKA)">
+                                                    <option value="utama">Utama</option>
+                                                    <option value="pendukung">Pendukung</option>
+                                                </select>
                                                 <TextInput v-model="item.catatan" placeholder="Catatan (opsional), mis. dasar SBM" class="max-w-md text-xs" />
                                                 <span class="ms-auto text-[11px] text-slate-400">Enter untuk simpan, Esc untuk batal</span>
                                                 <SecondaryButton @click="batalItem">Batal</SecondaryButton>
@@ -372,7 +448,7 @@ const posisiBaru = computed(() => {
                             <tr class="bg-brand-900 text-white">
                                 <td colspan="4" class="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider">Total</td>
                                 <td class="px-4 py-3 text-right font-extrabold tabular-nums">{{ angka(rab.total) }}</td>
-                                <td :colspan="bisaEdit ? 2 : 1"></td>
+                                <td :colspan="kolomAksi ? 2 : 1"></td>
                             </tr>
                         </tfoot>
                     </table>
@@ -391,6 +467,44 @@ const posisiBaru = computed(() => {
                         </select>
                         <button v-if="bisaEdit && outForm.isDirty" class="btn-primary !px-3">Simpan</button>
                     </form>
+                </div>
+                <div v-if="catatans.length || bolehMencatat" class="card p-5">
+                    <div class="flex items-center">
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Catatan pemeriksa</p>
+                        <span v-if="catatanTerbuka" class="ms-2 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white">{{ catatanTerbuka }} terbuka</span>
+                        <button v-if="bolehMencatat" class="ms-auto text-xs font-semibold text-brand-700 hover:underline" @click="bukaCatatan(null)">+ Catatan umum</button>
+                    </div>
+                    <p v-if="!catatans.length" class="mt-3 text-xs text-slate-400">Belum ada catatan. Klik "Catat" di baris mana pun untuk memberi catatan per item.</p>
+                    <ul class="mt-3 space-y-2">
+                        <li v-for="c in catatans" :key="c.id" class="rounded-lg px-3 py-2 text-xs" :class="c.selesai ? 'bg-slate-50 text-slate-400' : 'bg-amber-50 text-amber-900'">
+                            <p class="font-semibold">{{ c.oleh }} · {{ c.rab_rincian_id ? labelBaris(rows.find((r) => r.id === c.rab_rincian_id) ?? {}) : 'umum' }}</p>
+                            <p class="mt-0.5 whitespace-pre-line" :class="{ 'line-through': c.selesai }">{{ c.isi }}</p>
+                            <p class="mt-1 flex gap-3 text-[10px]">
+                                <span class="opacity-70">{{ waktu(c.waktu) }}<template v-if="c.selesai"> · selesai oleh {{ c.selesai_oleh }}</template></span>
+                                <button v-if="bolehTandai" class="ms-auto font-semibold hover:underline" @click="tandaiCatatan(c)">{{ c.selesai ? 'Buka lagi' : 'Tandai selesai' }}</button>
+                            </p>
+                        </li>
+                    </ul>
+                </div>
+                <div class="card p-5">
+                    <div class="flex items-center">
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Lampiran</p>
+                        <span class="ms-1 text-[10px] text-slate-400">(opsional)</span>
+                        <label v-if="bolehLampir" class="ms-auto cursor-pointer text-xs font-semibold text-brand-700 hover:underline">
+                            {{ lampForm.processing ? 'Mengunggah…' : '+ Unggah' }}
+                            <input ref="unggah" type="file" multiple class="hidden" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.zip" @change="kirimLampiran" />
+                        </label>
+                    </div>
+                    <InputError :message="lampForm.errors.berkas || Object.entries(lampForm.errors).find(([k]) => k.startsWith('berkas.'))?.[1]" class="mt-2" />
+                    <ul v-if="lampirans.length" class="mt-3 space-y-2">
+                        <li v-for="l in lampirans" :key="l.id" class="flex items-center gap-2 text-sm">
+                            <Icon name="doc" class="h-4 w-4 shrink-0 text-slate-400" />
+                            <a :href="route('rab.lampiran.show', [rab.id, l.id])" class="min-w-0 flex-1 truncate font-medium text-brand-700 hover:underline" :title="l.nama">{{ l.nama }}</a>
+                            <span class="shrink-0 text-[11px] text-slate-400">{{ ukuran(l.ukuran) }}</span>
+                            <button v-if="bolehLampir" class="shrink-0 text-xs text-red-600 hover:underline" @click="hapusLampiran(l)">✕</button>
+                        </li>
+                    </ul>
+                    <p v-else class="mt-3 text-xs text-slate-400">TOR, surat penawaran, atau dokumen pendukung lain. PDF, Office, gambar, atau ZIP, maksimal 10 MB per berkas.</p>
                 </div>
                 <div class="card p-5">
                     <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Per jenis belanja</p>
@@ -466,6 +580,25 @@ const posisiBaru = computed(() => {
                 <div class="flex justify-end gap-3">
                     <SecondaryButton @click="showAlur = null">Batal</SecondaryButton>
                     <button :class="alurTeks[showAlur].kelas" :disabled="alurForm.processing">{{ alurTeks[showAlur].tombol }}</button>
+                </div>
+            </form>
+        </Modal>
+
+        <!-- Modal catatan pemeriksa -->
+        <Modal :show="catBaris !== undefined" max-width="md" @close="catBaris = undefined">
+            <form class="space-y-4 p-7" @submit.prevent="simpanCatatan">
+                <div>
+                    <h3 class="text-lg font-bold text-slate-900">Catatan untuk PIC</h3>
+                    <p class="mt-1 text-sm text-slate-500">{{ catBaris ? 'Pada ' + labelBaris(catBaris) : 'Catatan umum untuk RAB ini' }}</p>
+                </div>
+                <div>
+                    <textarea v-model="catForm.isi" rows="4" class="input" placeholder="mis. Harga satuan melebihi SBM, mohon disesuaikan" required autofocus></textarea>
+                    <InputError :message="catForm.errors.isi" class="mt-1" />
+                </div>
+                <p class="text-xs text-slate-400">Catatan langsung terlihat oleh PIC. Untuk mengembalikan RAB, tetap pakai tombol Kembalikan.</p>
+                <div class="flex justify-end gap-3">
+                    <SecondaryButton @click="catBaris = undefined">Batal</SecondaryButton>
+                    <button class="btn-primary" :disabled="catForm.processing">Simpan catatan</button>
                 </div>
             </form>
         </Modal>

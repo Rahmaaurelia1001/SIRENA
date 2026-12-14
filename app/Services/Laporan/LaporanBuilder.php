@@ -166,15 +166,16 @@ class LaporanBuilder
         $t = new Tabel('Semua Data', $judul, $ket);
         $t->kolom('Kode lengkap', 'kode', 22)->kolom('Sub komponen', 'teks', 30)->kolom('Unit', 'teks', 8)->kolom('Akun', 'kode', 9)->kolom('Uraian', 'teks', 40)
             ->kolom('Rincian volume', 'teks', 18)->kolom('Vol', 'desimal', 8)->kolom('Sat', 'teks', 7)->kolom('Harga Satuan', 'angka', 14)->kolom('Jumlah', 'angka', 16)
-            ->kolom('Jenis', 'teks', 9)->kolom('SD', 'teks', 6)->kolom('KPPN', 'teks', 6);
+            ->kolom('Jenis', 'teks', 9)->kolom('SD', 'teks', 6)->kolom('KPPN', 'teks', 6)->kolom('U/P', 'teks', 5);
         foreach ($items->sortBy(fn ($i) => [$this->d->kode[$i['sub_komponen_id']]->urutan ?? 0, $this->d->akun[$i['akun_id']]->kode]) as $i) {
             $t->baris([
                 $this->d->kodeLengkap($i['sub_komponen_id']), $this->d->kode[$i['sub_komponen_id']]->uraian ?? '', $this->d->unit[$i['unit_id']]->kode ?? '',
                 $this->d->akun[$i['akun_id']]->kode, ($i['kelompok'] ? $i['kelompok'].' / ' : '').$i['uraian'], $i['faktor'], $i['volume'], $i['satuan'],
                 $i['harga_satuan'], $i['jumlah'], $this->d->jenis[$i['jenis_belanja_id']]->nama ?? '', $this->d->sd[$i['sumber_dana_id']] ?? '', $this->d->kppn[$i['kppn_id']] ?? '',
+                ['utama' => 'U', 'pendukung' => 'P'][$i['peran'] ?? ''] ?? '',
             ], 'item');
         }
-        $t->baris(['', 'JUMLAH', '', '', '', '', null, '', null, $items->sum('jumlah'), '', '', ''], 'total');
+        $t->baris(['', 'JUMLAH', '', '', '', '', null, '', null, $items->sum('jumlah'), '', '', '', ''], 'total');
 
         return $t;
     }

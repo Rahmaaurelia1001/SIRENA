@@ -123,6 +123,7 @@ class LaporanData
             'jumlah' => (int) $i->jumlah,
             'sumber_dana_id' => $i->sumber_dana_id,
             'kppn_id' => $i->kppn_id,
+            'peran' => $i->peran,
             'catatan' => $i->catatan,
         ];
     }

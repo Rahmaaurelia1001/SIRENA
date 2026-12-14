@@ -43,6 +43,7 @@ class HandleInertiaRequests extends Middleware
                 'list' => TahunAnggaran::orderByDesc('tahun')->get(['id', 'tahun', 'status']),
             ] : null,
             'tahunDefault' => fn () => $request->user() ? null : TahunAnggaran::where('is_default', true)->value('tahun'),
+            'notifikasi' => fn () => $request->user() ? app(\App\Services\Notifikasi::class)->untuk($request->user()) : null,
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
             ],
