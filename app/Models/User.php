@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\TercatatAktivitas;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,6 +11,15 @@ use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable
 {
+    use TercatatAktivitas;
+
+    public const NAMA_AKTIVITAS = 'pengguna';
+
+    public function labelAktivitas(): string
+    {
+        return $this->name;
+    }
+
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 

@@ -2,12 +2,22 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\TercatatAktivitas;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class KodeAnggaran extends Model
 {
+    use TercatatAktivitas;
+
+    public const NAMA_AKTIVITAS = 'kode anggaran';
+
+    public function labelAktivitas(): string
+    {
+        return "{$this->kode} {$this->uraian}";
+    }
+
     /** Urutan level pohon kode RKA-K/L (struktur baku, bukan data). */
     public const LEVELS = [
         'program' => 'Program',

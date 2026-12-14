@@ -56,6 +56,7 @@ class PersetujuanController extends Controller
             'tarik' => 'Pengajuan ditarik. RAB bisa diubah lagi.',
             'setujui' => 'RAB disetujui.',
             'kembalikan' => 'RAB dikembalikan ke PIC.',
+            'terima' => 'RAB diterima Umper.',
         });
     }
 }

@@ -98,12 +98,13 @@ function submit() {
 // Impor dua langkah
 const showImpor = ref(false);
 const fileForm = useForm({ file: null });
-const imporForm = useForm({ path: '', sheet: '' });
+const imporForm = useForm({ path: '', sheet: '', nama: '' });
 watch(
     () => props.impor,
     (v) => {
         if (v) {
             imporForm.path = v.path;
+            imporForm.nama = v.nama;
             imporForm.sheet = v.sheets.find((s) => /pagu|longlist/i.test(s)) ?? v.sheets[0];
             showImpor.value = true;
         }

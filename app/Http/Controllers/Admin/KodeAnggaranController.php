@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Aktivitas;
 use App\Models\KodeAnggaran;
 use App\Models\Satuan;
 use App\Models\TahunAnggaran;
@@ -94,7 +95,9 @@ class KodeAnggaranController extends Controller
         abort_unless(is_file($full), 404);
 
         @ini_set('memory_limit', '1024M');
-        $hasil = $importer->impor($full, $data['sheet'], TahunAnggaran::current());
+        $ta = TahunAnggaran::current();
+        $hasil = KodeAnggaran::withoutEvents(fn () => $importer->impor($full, $data['sheet'], $ta));
+        Aktivitas::catat('impor', "Mengimpor kode anggaran TA {$ta->tahun} dari {$request->input('nama', 'Excel')} ({$hasil['baru']} baru, {$hasil['diperbarui']} diperbarui)");
         Storage::disk('local')->delete($data['path']);
 
         return back()->with('success', "Impor selesai: {$hasil['baru']} kode baru, {$hasil['diperbarui']} diperbarui, {$hasil['sub_komponen']} sub komponen.");

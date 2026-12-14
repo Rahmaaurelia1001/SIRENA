@@ -29,8 +29,9 @@ const sections = computed(() => {
     const kerja = [{ label: 'Beranda', icon: 'home', route: 'dashboard', match: 'dashboard' }];
     if (role === 'pic') kerja.push({ label: 'RAB Saya', icon: 'doc', route: 'rab.index', match: 'rab.*' });
     if (role === 'kabid') kerja.push({ label: 'Persetujuan', icon: 'check', route: 'persetujuan.index', match: 'persetujuan.*' });
-    if (role === 'admin') kerja.push({ label: 'Semua RAB', icon: 'doc', route: 'rab.index', match: 'rab.*' }, { label: 'Pemeriksaan RAB', icon: 'search', soon: true });
-    kerja.push({ label: 'Tahap Pagu', icon: 'layers', soon: true }, { label: 'Laporan & Unduh', icon: 'chart', soon: true });
+    if (role === 'admin') kerja.push({ label: 'Pemeriksaan RAB', icon: 'search', route: 'pemeriksaan.index', match: 'pemeriksaan.*' }, { label: 'Semua sub komponen', icon: 'doc', route: 'rab.index', match: 'rab.*' });
+    if (role === 'admin' || role === 'pimpinan') kerja.push({ label: 'Rekap Usulan', icon: 'chart', route: 'rekap.index', match: 'rekap.*' });
+    kerja.push({ label: 'Tahap Pagu', icon: 'layers', soon: true }, { label: 'Laporan & Unduh', icon: 'doc', soon: true });
 
     const out = [{ title: 'Ruang Kerja', items: kerja }];
     if (role === 'admin') {
@@ -40,7 +41,7 @@ const sections = computed(() => {
                 { label: 'Pengguna', icon: 'users', route: 'admin.users.index', match: 'admin.users.*' },
                 { label: 'Referensi', icon: 'database', route: 'admin.ref.units.index', match: 'admin.ref.*' },
                 { label: 'Tahun Anggaran', icon: 'calendar', route: 'admin.ta.index', match: 'admin.ta.*' },
-                { label: 'Log Aktivitas', icon: 'activity', soon: true },
+                { label: 'Log Aktivitas', icon: 'activity', route: 'admin.aktivitas', match: 'admin.aktivitas' },
             ],
         });
     }

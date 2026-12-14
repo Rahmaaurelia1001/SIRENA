@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Aktivitas;
 use App\Models\Rab;
 use App\Models\TahunAnggaran;
 use App\Models\User;
@@ -14,6 +15,8 @@ use Illuminate\Validation\ValidationException;
  *   diajukan --tarik--> draft                        (PIC unit, sebelum diputus)
  *   diajukan --setujui--> disetujui                  (Kabid/Kabag penyetuju unit)
  *   diajukan --kembalikan (catatan wajib)--> dikembalikan
+ *   disetujui --terima--> diterima                   (Admin Umper)
+ *   disetujui --kembalikan (catatan wajib)--> dikembalikan   (Admin Umper)
  */
 class RabWorkflow
 {
@@ -21,7 +24,8 @@ class RabWorkflow
         'ajukan' => ['dari' => ['draft', 'dikembalikan'], 'ke' => 'diajukan', 'label' => 'Mengajukan'],
         'tarik' => ['dari' => ['diajukan'], 'ke' => 'draft', 'label' => 'Menarik kembali'],
         'setujui' => ['dari' => ['diajukan'], 'ke' => 'disetujui', 'label' => 'Menyetujui'],
-        'kembalikan' => ['dari' => ['diajukan'], 'ke' => 'dikembalikan', 'label' => 'Mengembalikan'],
+        'kembalikan' => ['dari' => ['diajukan', 'disetujui'], 'ke' => 'dikembalikan', 'label' => 'Mengembalikan'],
+        'terima' => ['dari' => ['disetujui'], 'ke' => 'diterima', 'label' => 'Menerima'],
     ];
 
     public function bisa(User $user, Rab $rab, string $aksi): bool
@@ -32,7 +36,9 @@ class RabWorkflow
 
         return match ($aksi) {
             'ajukan', 'tarik' => $user->role === User::ROLE_PIC && $user->unit_id === $rab->unit_id,
-            'setujui', 'kembalikan' => $this->penyetuju($user, $rab),
+            'setujui' => $this->penyetuju($user, $rab),
+            'kembalikan' => $rab->status === 'diajukan' ? $this->penyetuju($user, $rab) : $user->isAdmin(),
+            'terima' => $user->isAdmin(),
         };
     }
 
@@ -69,6 +75,8 @@ class RabWorkflow
                 'catatan' => $catatan,
                 'total' => $rab->total,
             ]);
+            $rab->loadMissing('subKomponen', 'unit');
+            Aktivitas::catat($aksi, self::AKSI[$aksi]['label'].' RAB '.$rab->unit->kode.' '.$rab->subKomponen->kode.' '.$rab->subKomponen->uraian, $rab, ['status' => [$dari, $rab->status]], $rab->id);
         });
     }
 }

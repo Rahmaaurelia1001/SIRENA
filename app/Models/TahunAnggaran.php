@@ -2,10 +2,20 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\TercatatAktivitas;
 use Illuminate\Database\Eloquent\Model;
 
 class TahunAnggaran extends Model
 {
+    use TercatatAktivitas;
+
+    public const NAMA_AKTIVITAS = 'tahun anggaran';
+
+    public function labelAktivitas(): string
+    {
+        return 'TA '.$this->tahun;
+    }
+
     /** Tahapan siklus pagu (alur kerja aplikasi, bukan data referensi). */
     public const STATUS = [
         'persiapan' => 'Persiapan',

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\TercatatAktivitas;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,6 +10,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Unit extends Model
 {
+    use TercatatAktivitas;
+
+    public const NAMA_AKTIVITAS = 'unit';
+
+    public function labelAktivitas(): string
+    {
+        return $this->label();
+    }
+
     protected $fillable = ['kode', 'nama', 'jenis', 'parent_id', 'approver_unit_id', 'is_active'];
 
     protected function casts(): array

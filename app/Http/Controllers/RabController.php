@@ -210,7 +210,9 @@ class RabController extends Controller
 
     private function bisaEdit(User $user, Rab $rab): bool
     {
-        return $user->role === User::ROLE_PIC && $user->unit_id === $rab->unit_id && $rab->bisaDiedit();
+        // PIC: RAB unitnya yang masih draft/dikembalikan. Admin Umper: koreksi saat pemeriksaan (sudah disetujui atasan).
+        return ($user->role === User::ROLE_PIC && $user->unit_id === $rab->unit_id && $rab->bisaDiedit())
+            || ($user->isAdmin() && $rab->status === 'disetujui');
     }
 
     private function pastikanBisaEdit(User $user, Rab $rab): void

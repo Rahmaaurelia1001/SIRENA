@@ -2,12 +2,29 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\TercatatAktivitas;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Rab extends Model
 {
+    use TercatatAktivitas;
+
+    public const NAMA_AKTIVITAS = 'RAB';
+
+    protected array $abaikanAktivitas = ['total', 'status'];
+
+    public function labelAktivitas(): string
+    {
+        return 'sub komponen '.($this->subKomponen?->kode ?? '').' '.($this->subKomponen?->uraian ?? '');
+    }
+
+    public function rabIdAktivitas(): ?int
+    {
+        return $this->id;
+    }
+
     /** Siklus status RAB (alur kerja aplikasi). */
     public const STATUS = [
         'draft' => 'Draft',
@@ -31,7 +48,7 @@ class Rab extends Model
 
     public function getStatusLabelAttribute(): string
     {
-        return self::STATUS[$this->status] ?? $this->status;
+        return self::STATUS[$this->status] ?? (string) $this->status;
     }
 
     public function subKomponen(): BelongsTo

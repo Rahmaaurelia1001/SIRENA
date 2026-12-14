@@ -85,4 +85,50 @@ class AlurRabTest extends TestCase
         $this->actingAs($this->pic)->post(route('rab.aksi', [$this->rab, 'tarik']))->assertSessionHasNoErrors();
         $this->assertSame('draft', $this->rab->fresh()->status);
     }
+
+    public function test_umper_memeriksa_mengoreksi_dan_menerima(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->rab->update(['status' => 'diajukan']);
+
+        // Admin belum bisa menerima sebelum disetujui atasan.
+        $this->actingAs($admin)->post(route('rab.aksi', [$this->rab, 'terima']))->assertForbidden();
+
+        $this->actingAs($this->kabid)->post(route('rab.aksi', [$this->rab, 'setujui']));
+        $this->actingAs($admin)->get(route('pemeriksaan.index'))->assertOk()->assertSee('Laporan');
+
+        // Koreksi oleh Umper saat pemeriksaan tercatat di log aktivitas.
+        $akun = \App\Models\Akun::create(['kode' => '521211', 'uraian' => 'Belanja Bahan']);
+        $this->post(route('rab.baris.store', $this->rab), ['jenis' => 'akun', 'akun_id' => $akun->id])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('aktivitas', ['user_id' => $admin->id, 'aksi' => 'tambah', 'rab_id' => $this->rab->id]);
+
+        $this->post(route('rab.aksi', [$this->rab, 'terima']))->assertSessionHasNoErrors();
+        $this->assertSame('diterima', $this->rab->fresh()->status);
+        $this->assertDatabaseHas('aktivitas', ['aksi' => 'terima', 'rab_id' => $this->rab->id]);
+
+        // Setelah diterima, terkunci untuk semua.
+        $this->post(route('rab.baris.store', $this->rab), ['jenis' => 'akun', 'akun_id' => $akun->id])->assertForbidden();
+        $this->get(route('admin.aktivitas'))->assertOk();
+    }
+
+    public function test_umper_bisa_mengembalikan_rab_yang_disetujui(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->rab->update(['status' => 'disetujui']);
+        $this->actingAs($admin)->post(route('rab.aksi', [$this->rab, 'kembalikan']), ['catatan' => 'Akun salah'])->assertSessionHasNoErrors();
+        $this->assertSame('dikembalikan', $this->rab->fresh()->status);
+        // Kabid tidak bisa mengembalikan RAB yang sudah ia setujui.
+        $this->rab->update(['status' => 'disetujui']);
+        $this->actingAs($this->kabid)->post(route('rab.aksi', [$this->rab, 'kembalikan']), ['catatan' => 'x'])->assertForbidden();
+    }
+
+    public function test_rekap_untuk_admin_dan_pimpinan(): void
+    {
+        $this->rab->update(['status' => 'diterima']);
+        $pimpinan = User::factory()->create(['role' => 'pimpinan']);
+        $this->actingAs($pimpinan)->get(route('rekap.index'))->assertOk()
+            ->assertInertia(fn ($p) => $p->component('Pemeriksaan/Rekap')->where('perUnit.0.total', 3500));
+        $this->actingAs($pimpinan)->get(route('rab.show', $this->rab))->assertOk();
+        $this->actingAs($this->pic)->get(route('rekap.index'))->assertForbidden();
+    }
 }
