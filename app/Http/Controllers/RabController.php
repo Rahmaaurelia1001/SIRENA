@@ -12,6 +12,7 @@ use App\Models\SumberDana;
 use App\Models\TahunAnggaran;
 use App\Models\User;
 use App\Services\RabCalculator;
+use App\Services\RabWorkflow;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -20,7 +21,7 @@ use Inertia\Response;
 
 class RabController extends Controller
 {
-    public function __construct(private RabCalculator $calc) {}
+    public function __construct(private RabCalculator $calc, private RabWorkflow $alur) {}
 
     /** Daftar sub komponen milik unit PIC beserta status RAB-nya. */
     public function index(Request $request): Response
@@ -81,7 +82,7 @@ class RabController extends Controller
     public function show(Request $request, Rab $rab): Response
     {
         $user = $request->user();
-        abort_unless($user->isAdmin() || $rab->unit_id === $user->unit_id || $rab->unit->approvingUnit()?->id === $user->unit_id, 403);
+        abort_unless($user->isAdmin() || $rab->unit_id === $user->unit_id || $this->alur->penyetuju($user, $rab) || $user->role === User::ROLE_PIMPINAN, 403);
 
         $rab->load(['subKomponen.parent.parent.parent.parent.parent', 'unit:id,kode,nama', 'tahunAnggaran:id,tahun']);
 
@@ -90,6 +91,17 @@ class RabController extends Controller
             'jalur' => collect($rab->subKomponen->jalur())->map(fn ($k) => ['level' => KodeAnggaran::LEVELS[$k->level], 'kode' => $k->kode, 'uraian' => $k->uraian]),
             'rows' => $rab->rincians()->with('akun:id,kode,uraian,jenis_belanja_id')->get(),
             'bisaEdit' => $this->bisaEdit($user, $rab),
+            'aksi' => collect(array_keys(RabWorkflow::AKSI))->filter(fn ($a) => $this->alur->bisa($user, $rab, $a))->values(),
+            'riwayat' => $rab->logs()->with('user:id,name,role')->get()->map(fn ($l) => [
+                'id' => $l->id,
+                'aksi' => RabWorkflow::AKSI[$l->aksi]['label'] ?? $l->aksi,
+                'kode_aksi' => $l->aksi,
+                'oleh' => $l->user?->name,
+                'peran' => $l->user?->role_label,
+                'catatan' => $l->catatan,
+                'total' => $l->total,
+                'waktu' => $l->created_at,
+            ]),
             'akuns' => Akun::where('is_active', true)->with('jenisBelanja:id,nama')->orderBy('kode')->get(['id', 'kode', 'uraian', 'jenis_belanja_id']),
             'satuans' => Satuan::where('is_active', true)->orderBy('kode')->pluck('kode'),
             'sumberDanas' => SumberDana::where('is_active', true)->orderByDesc('is_default')->orderBy('kode')->get(['id', 'kode', 'is_default']),

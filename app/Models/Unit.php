@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -33,6 +34,14 @@ class Unit extends Model
     public function users(): HasMany
     {
         return $this->hasMany(User::class);
+    }
+
+    /** Unit kerja yang RAB-nya disetujui oleh pejabat di unit $penyetujuId. */
+    public function scopeBinaan(Builder $q, ?int $penyetujuId): Builder
+    {
+        return $q->where('jenis', 'unit')
+            ->where(fn ($q) => $q->where('approver_unit_id', $penyetujuId)
+                ->orWhere(fn ($q) => $q->whereNull('approver_unit_id')->where('parent_id', $penyetujuId)));
     }
 
     /** Unit induk yang menyetujui RAB unit ini (Kabid/Kabag-nya). */

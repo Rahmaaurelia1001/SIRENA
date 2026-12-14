@@ -27,9 +27,7 @@ class DashboardController extends Controller
         // Untuk Kabid/Kabag: unit-unit yang RAB-nya ia setujui.
         $unitBinaan = [];
         if ($user->hasRole(User::ROLE_KABID) && $user->unit_id) {
-            $unitBinaan = Unit::where('jenis', 'unit')
-                ->where(fn ($q) => $q->where('approver_unit_id', $user->unit_id)
-                    ->orWhere(fn ($q) => $q->whereNull('approver_unit_id')->where('parent_id', $user->unit_id)))
+            $unitBinaan = Unit::binaan($user->unit_id)
                 ->orderBy('kode')
                 ->get(['id', 'kode', 'nama']);
         }

@@ -54,6 +54,11 @@ class Rab extends Model
         return $this->hasMany(RabRincian::class)->orderBy('urutan')->orderBy('id');
     }
 
+    public function logs(): HasMany
+    {
+        return $this->hasMany(RabLog::class)->latest('id');
+    }
+
     public function bisaDiedit(): bool
     {
         return in_array($this->status, self::BISA_DIEDIT, true);

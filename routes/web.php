@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\SatuanController;
 use App\Http\Controllers\Admin\UnitController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\PersetujuanController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RabController;
 use App\Http\Controllers\TahunAnggaranController;
@@ -27,6 +28,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/rab/{rab}/baris', [RabController::class, 'tambahBaris'])->name('rab.baris.store');
     Route::put('/rab/{rab}/baris/{baris}', [RabController::class, 'ubahBaris'])->name('rab.baris.update');
     Route::delete('/rab/{rab}/baris/{baris}', [RabController::class, 'hapusBaris'])->name('rab.baris.destroy');
+    Route::post('/rab/{rab}/{aksi}', [PersetujuanController::class, 'aksi'])->whereIn('aksi', ['ajukan', 'tarik', 'setujui', 'kembalikan'])->name('rab.aksi');
+    Route::get('/persetujuan', [PersetujuanController::class, 'index'])->middleware('role:kabid')->name('persetujuan.index');
 
     Route::post('/tahun-anggaran/pilih', [TahunAnggaranController::class, 'pilih'])->name('ta.pilih');
 

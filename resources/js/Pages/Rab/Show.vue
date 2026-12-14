@@ -19,7 +19,30 @@ const props = defineProps({
     satuans: Array,
     sumberDanas: Array,
     kppns: Array,
+    aksi: Array,
+    riwayat: Array,
 });
+
+// ---------- Alur persetujuan ----------
+const alurForm = useForm({ catatan: '' });
+const showAlur = ref(null); // 'ajukan' | 'tarik' | 'setujui' | 'kembalikan'
+const alurTeks = {
+    ajukan: { judul: 'Ajukan RAB ke atasan?', tombol: 'Ajukan', info: 'Setelah diajukan, RAB terkunci sampai disetujui atau dikembalikan.', kelas: 'btn-primary' },
+    tarik: { judul: 'Tarik kembali pengajuan?', tombol: 'Tarik kembali', info: 'RAB kembali menjadi Draft dan bisa diubah lagi.', kelas: 'btn-secondary' },
+    setujui: { judul: 'Setujui RAB ini?', tombol: 'Setujui', info: 'RAB diteruskan ke Admin Umper untuk diperiksa.', kelas: 'btn-primary' },
+    kembalikan: { judul: 'Kembalikan RAB ke PIC', tombol: 'Kembalikan', info: 'Tulis apa yang perlu diperbaiki. PIC akan melihat catatan ini.', kelas: 'btn-danger' },
+};
+function bukaAlur(a) {
+    alurForm.reset();
+    alurForm.clearErrors();
+    showAlur.value = a;
+}
+function jalankanAlur() {
+    alurForm.post(route('rab.aksi', [props.rab.id, showAlur.value]), { preserveScroll: true, onSuccess: () => (showAlur.value = null) });
+}
+const catatanKembali = computed(() => (props.rab.status === 'dikembalikan' ? props.riwayat.find((r) => r.kode_aksi === 'kembalikan') : null));
+const waktu = (t) => new Date(t).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const ikonAksi = { ajukan: 'bg-sky-500', tarik: 'bg-slate-400', setujui: 'bg-brand-600', kembalikan: 'bg-red-500', terima: 'bg-lime-500' };
 
 // ---------- Pohon baris ----------
 const anak = computed(() => {
@@ -168,7 +191,7 @@ const posisiBaru = computed(() => {
         <!-- Kepala -->
         <div class="mb-5 flex flex-wrap items-start justify-between gap-4">
             <div class="min-w-0">
-                <Link :href="route('rab.index')" class="text-xs font-semibold text-brand-700 hover:underline">← Kembali ke daftar</Link>
+                <Link :href="$page.props.auth.user.role === 'kabid' ? route('persetujuan.index') : route('rab.index')" class="text-xs font-semibold text-brand-700 hover:underline">← Kembali ke daftar</Link>
                 <div class="mt-2 flex flex-wrap items-center gap-1 text-[11px] text-slate-400">
                     <template v-for="(j, i) in jalur.slice(0, -1)" :key="i">
                         <span :title="j.uraian"><b class="text-slate-500">{{ j.level }}</b> {{ j.kode }}</span>
@@ -189,7 +212,25 @@ const posisiBaru = computed(() => {
             </div>
         </div>
 
-        <div v-if="!bisaEdit" class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <div v-if="catatanKembali" class="mb-4 rounded-xl border border-red-200 bg-red-50 px-5 py-4">
+            <p class="text-sm font-bold text-red-700">Dikembalikan oleh {{ catatanKembali.oleh }} · {{ waktu(catatanKembali.waktu) }}</p>
+            <p class="mt-1 whitespace-pre-line text-sm text-red-800">{{ catatanKembali.catatan }}</p>
+        </div>
+
+        <div v-if="aksi.length" class="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-brand-200 bg-brand-50 px-5 py-3">
+            <p class="text-sm text-brand-900">
+                <template v-if="aksi.includes('ajukan')">Sudah selesai mengisi? Ajukan RAB ini ke atasan untuk disetujui.</template>
+                <template v-else-if="aksi.includes('setujui')">RAB ini menunggu keputusan Anda.</template>
+                <template v-else>RAB sedang menunggu persetujuan atasan.</template>
+            </p>
+            <div class="ms-auto flex gap-2">
+                <button v-if="aksi.includes('tarik')" class="btn-secondary" @click="bukaAlur('tarik')">Tarik kembali</button>
+                <button v-if="aksi.includes('kembalikan')" class="btn-danger" @click="bukaAlur('kembalikan')">Kembalikan</button>
+                <button v-if="aksi.includes('setujui')" class="btn-primary" @click="bukaAlur('setujui')">Setujui</button>
+                <button v-if="aksi.includes('ajukan')" class="btn-primary" @click="bukaAlur('ajukan')">Ajukan ke atasan</button>
+            </div>
+        </div>
+        <div v-else-if="!bisaEdit" class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
             RAB ini hanya bisa dilihat. PIC unit hanya dapat mengubah RAB berstatus Draft atau Dikembalikan.
         </div>
 
@@ -350,7 +391,21 @@ const posisiBaru = computed(() => {
                     </div>
                     <p v-if="!Object.keys(perJenis).length" class="mt-3 text-sm text-slate-400">Belum ada akun.</p>
                 </div>
-                <div class="rounded-2xl bg-brand-900 p-5 text-sm text-brand-100">
+                <div class="card p-5">
+                    <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Riwayat</p>
+                    <ol v-if="riwayat.length" class="mt-3 space-y-4">
+                        <li v-for="r in riwayat" :key="r.id" class="flex gap-3">
+                            <span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" :class="ikonAksi[r.kode_aksi] ?? 'bg-slate-300'"></span>
+                            <div class="min-w-0 text-sm">
+                                <p><b class="text-slate-800">{{ r.oleh }}</b> <span class="text-slate-500">{{ r.aksi.toLowerCase() }}</span></p>
+                                <p class="text-[11px] text-slate-400">{{ waktu(r.waktu) }} · {{ rupiah(r.total) }}</p>
+                                <p v-if="r.catatan" class="mt-1 whitespace-pre-line rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">{{ r.catatan }}</p>
+                            </div>
+                        </li>
+                    </ol>
+                    <p v-else class="mt-3 text-sm text-slate-400">Belum pernah diajukan.</p>
+                </div>
+                <div v-if="bisaEdit" class="rounded-2xl bg-brand-900 p-5 text-sm text-brand-100">
                     <p class="font-bold text-lime-300">Cara mengisi</p>
                     <ol class="mt-2 list-decimal space-y-1 ps-4 text-xs leading-relaxed">
                         <li>Tambah akun belanja (mis. 521211 Belanja Bahan).</li>
@@ -380,6 +435,30 @@ const posisiBaru = computed(() => {
                 </div>
                 <InputError :message="akunForm.errors.akun_id" class="mt-2" />
             </div>
+        </Modal>
+
+        <!-- Modal alur -->
+        <Modal :show="!!showAlur" max-width="md" @close="showAlur = null">
+            <form v-if="showAlur" class="space-y-4 p-7" @submit.prevent="jalankanAlur">
+                <div>
+                    <h3 class="text-lg font-bold text-slate-900">{{ alurTeks[showAlur].judul }}</h3>
+                    <p class="mt-1 text-sm text-slate-500">{{ alurTeks[showAlur].info }}</p>
+                </div>
+                <p class="rounded-xl bg-slate-50 px-4 py-3 text-sm">
+                    <span class="font-mono font-bold text-brand-700">{{ jalur.at(-1)?.kode }}</span> {{ jalur.at(-1)?.uraian }}
+                    <b class="float-right tabular-nums">{{ rupiah(rab.total) }}</b>
+                </p>
+                <div v-if="showAlur !== 'tarik'">
+                    <InputLabel :value="showAlur === 'kembalikan' ? 'Catatan perbaikan (wajib)' : 'Catatan (opsional)'" />
+                    <textarea v-model="alurForm.catatan" rows="4" class="input" :required="showAlur === 'kembalikan'"></textarea>
+                    <InputError :message="alurForm.errors.catatan" class="mt-1" />
+                </div>
+                <InputError :message="alurForm.errors.alur" />
+                <div class="flex justify-end gap-3">
+                    <SecondaryButton @click="showAlur = null">Batal</SecondaryButton>
+                    <button :class="alurTeks[showAlur].kelas" :disabled="alurForm.processing">{{ alurTeks[showAlur].tombol }}</button>
+                </div>
+            </form>
         </Modal>
 
         <!-- Modal kelompok -->

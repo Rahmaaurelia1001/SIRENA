@@ -28,7 +28,7 @@ const sections = computed(() => {
     const role = user.value.role;
     const kerja = [{ label: 'Beranda', icon: 'home', route: 'dashboard', match: 'dashboard' }];
     if (role === 'pic') kerja.push({ label: 'RAB Saya', icon: 'doc', route: 'rab.index', match: 'rab.*' });
-    if (role === 'kabid') kerja.push({ label: 'Persetujuan', icon: 'check', soon: true });
+    if (role === 'kabid') kerja.push({ label: 'Persetujuan', icon: 'check', route: 'persetujuan.index', match: 'persetujuan.*' });
     if (role === 'admin') kerja.push({ label: 'Semua RAB', icon: 'doc', route: 'rab.index', match: 'rab.*' }, { label: 'Pemeriksaan RAB', icon: 'search', soon: true });
     kerja.push({ label: 'Tahap Pagu', icon: 'layers', soon: true }, { label: 'Laporan & Unduh', icon: 'chart', soon: true });
 
