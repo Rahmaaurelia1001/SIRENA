@@ -1,0 +1,401 @@
+<script setup>
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import Icon from '@/Components/Icon.vue';
+import InputError from '@/Components/InputError.vue';
+import InputLabel from '@/Components/InputLabel.vue';
+import Modal from '@/Components/Modal.vue';
+import SecondaryButton from '@/Components/SecondaryButton.vue';
+import TextInput from '@/Components/TextInput.vue';
+import { Link, router, useForm } from '@inertiajs/vue3';
+import { computed, nextTick, ref } from 'vue';
+import { angka, hitungJumlah, hitungVolume, rupiah, statusWarna } from '@/rupiah';
+
+const props = defineProps({
+    rab: Object,
+    jalur: Array,
+    rows: Array,
+    bisaEdit: Boolean,
+    akuns: Array,
+    satuans: Array,
+    sumberDanas: Array,
+    kppns: Array,
+});
+
+// ---------- Pohon baris ----------
+const anak = computed(() => {
+    const m = {};
+    props.rows.forEach((r) => (m[r.parent_id ?? 0] ??= []).push(r));
+    return m;
+});
+const flat = computed(() => {
+    const out = [];
+    const walk = (pid, depth) => (anak.value[pid] ?? []).forEach((r) => {
+        out.push({ ...r, depth });
+        walk(r.id, depth + 1);
+    });
+    walk(0, 0);
+    return out;
+});
+const akunTerpakai = computed(() => new Set(props.rows.filter((r) => r.jenis === 'akun').map((r) => r.akun_id)));
+
+const perJenis = computed(() => {
+    const m = {};
+    props.rows.filter((r) => r.jenis === 'akun').forEach((r) => {
+        const jb = props.akuns.find((a) => a.id === r.akun_id)?.jenis_belanja?.nama ?? 'Lainnya';
+        m[jb] = (m[jb] ?? 0) + r.jumlah;
+    });
+    return m;
+});
+
+const faktorTeks = (r) =>
+    [1, 2, 3, 4]
+        .filter((i) => r[`f${i}_vol`])
+        .map((i) => `${angka(r[`f${i}_vol`])} ${r[`f${i}_sat`]}`)
+        .join(' × ');
+
+// ---------- Volume keluaran ----------
+const outForm = useForm({ volume: props.rab.volume, satuan: props.rab.satuan });
+const simpanOutput = () => outForm.put(route('rab.update', props.rab.id), { preserveScroll: true });
+
+// ---------- Tambah akun ----------
+const showAkun = ref(false);
+const cariAkun = ref('');
+const akunForm = useForm({ jenis: 'akun', akun_id: null });
+const akunPilihan = computed(() => {
+    const k = cariAkun.value.toLowerCase();
+    return props.akuns.filter((a) => !akunTerpakai.value.has(a.id) && (!k || `${a.kode} ${a.uraian}`.toLowerCase().includes(k)));
+});
+function pilihAkun(a) {
+    akunForm.akun_id = a.id;
+    akunForm.post(route('rab.baris.store', props.rab.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            showAkun.value = false;
+            cariAkun.value = '';
+        },
+    });
+}
+
+// ---------- Kelompok ----------
+const showKel = ref(false);
+const kelEdit = ref(null);
+const kelForm = useForm({ jenis: 'kelompok', parent_id: null, uraian: '' });
+function bukaKelompok(parent, row = null) {
+    kelEdit.value = row;
+    kelForm.clearErrors();
+    kelForm.parent_id = parent?.id ?? null;
+    kelForm.uraian = row?.uraian ?? '';
+    showKel.value = true;
+}
+function simpanKelompok() {
+    const opts = { preserveScroll: true, onSuccess: () => (showKel.value = false) };
+    kelEdit.value
+        ? kelForm.transform((d) => ({ uraian: d.uraian })).put(route('rab.baris.update', [props.rab.id, kelEdit.value.id]), opts)
+        : kelForm.transform((d) => d).post(route('rab.baris.store', props.rab.id), opts);
+}
+
+// ---------- Item (edit di baris) ----------
+const kppnDefault = props.kppns.find((k) => k.is_default)?.id ?? null;
+const sdDefault = props.sumberDanas.find((s) => s.kode === 'RM')?.id ?? props.sumberDanas[0]?.id;
+const item = useForm({
+    jenis: 'item', parent_id: null, uraian: '',
+    f1_vol: '', f1_sat: '', f2_vol: '', f2_sat: '', f3_vol: '', f3_sat: '', f4_vol: '', f4_sat: '',
+    satuan: '', harga_satuan: '', sumber_dana_id: sdDefault, kppn_id: kppnDefault, catatan: '',
+});
+const editId = ref(null); // id baris yang diedit, atau 'baru-<parentId>'
+const faktorTampil = ref(1);
+
+function mulaiItem(parent, row = null) {
+    item.clearErrors();
+    item.parent_id = parent?.id ?? null;
+    for (const k of ['uraian', 'satuan', 'catatan', 'harga_satuan']) item[k] = row?.[k] ?? '';
+    for (const i of [1, 2, 3, 4]) {
+        item[`f${i}_vol`] = row?.[`f${i}_vol`] ?? '';
+        item[`f${i}_sat`] = row?.[`f${i}_sat`] ?? '';
+    }
+    item.sumber_dana_id = row?.sumber_dana_id ?? sdDefault;
+    item.kppn_id = row?.kppn_id ?? kppnDefault;
+    faktorTampil.value = row ? Math.max(1, [1, 2, 3, 4].filter((i) => row[`f${i}_vol`]).length) : 1;
+    editId.value = row ? row.id : `baru-${parent.id}`;
+    nextTick(() => document.getElementById('item-uraian')?.focus());
+}
+const batalItem = () => (editId.value = null);
+
+const pratinjau = computed(() => {
+    const vol = hitungVolume([item.f1_vol, item.f2_vol, item.f3_vol, item.f4_vol]);
+    return { vol, jumlah: hitungJumlah(vol, item.harga_satuan) };
+});
+
+function simpanItem() {
+    const kosong = (v) => (v === '' ? null : v);
+    item.transform((d) => {
+        const out = { ...d };
+        for (const i of [1, 2, 3, 4]) {
+            out[`f${i}_vol`] = kosong(d[`f${i}_vol`]);
+            out[`f${i}_sat`] = kosong(d[`f${i}_sat`]);
+        }
+        out.satuan = kosong(d.satuan);
+        if (typeof editId.value === 'number') {
+            delete out.jenis;
+            delete out.parent_id;
+        }
+        return out;
+    });
+    const opts = { preserveScroll: true, onSuccess: () => (editId.value = null) };
+    typeof editId.value === 'number'
+        ? item.put(route('rab.baris.update', [props.rab.id, editId.value]), opts)
+        : item.post(route('rab.baris.store', props.rab.id), opts);
+}
+
+function hapus(r) {
+    const pesan = r.jenis === 'item' ? `Hapus "${r.uraian}"?` : `Hapus ${r.jenis === 'akun' ? 'akun ' + r.akun?.kode : 'kelompok "' + r.uraian + '"'} beserta semua isinya?`;
+    if (confirm(pesan)) router.delete(route('rab.baris.destroy', [props.rab.id, r.id]), { preserveScroll: true });
+}
+
+// Baris "tambah item" muncul tepat setelah anak terakhir dari induknya.
+const posisiBaru = computed(() => {
+    if (typeof editId.value !== 'string') return null;
+    const pid = Number(editId.value.split('-')[1]);
+    const idx = flat.value.findIndex((r) => r.id === pid);
+    let akhir = idx;
+    for (let i = idx + 1; i < flat.value.length && flat.value[i].depth > flat.value[idx].depth; i++) akhir = i;
+    return { setelah: flat.value[akhir]?.id, depth: flat.value[idx].depth + 1 };
+});
+</script>
+
+<template>
+    <AuthenticatedLayout title="RAB">
+        <!-- Kepala -->
+        <div class="mb-5 flex flex-wrap items-start justify-between gap-4">
+            <div class="min-w-0">
+                <Link :href="route('rab.index')" class="text-xs font-semibold text-brand-700 hover:underline">← Kembali ke daftar</Link>
+                <div class="mt-2 flex flex-wrap items-center gap-1 text-[11px] text-slate-400">
+                    <template v-for="(j, i) in jalur.slice(0, -1)" :key="i">
+                        <span :title="j.uraian"><b class="text-slate-500">{{ j.level }}</b> {{ j.kode }}</span>
+                        <Icon name="chevronRight" class="h-3 w-3" />
+                    </template>
+                </div>
+                <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">
+                    <span class="font-mono text-brand-700">{{ jalur.at(-1)?.kode }}</span> {{ jalur.at(-1)?.uraian }}
+                </h1>
+                <p class="mt-1 text-sm text-slate-500">Komponen {{ jalur.at(-2)?.kode }} {{ jalur.at(-2)?.uraian }} · {{ rab.unit.kode }} · TA {{ rab.tahun_anggaran.tahun }}</p>
+            </div>
+            <div class="card flex items-center gap-5 px-5 py-4">
+                <div>
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Total RAB</p>
+                    <p class="text-2xl font-extrabold tabular-nums text-slate-900">{{ rupiah(rab.total) }}</p>
+                </div>
+                <span class="badge" :class="statusWarna[rab.status]">{{ rab.status_label }}</span>
+            </div>
+        </div>
+
+        <div v-if="!bisaEdit" class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            RAB ini hanya bisa dilihat. PIC unit hanya dapat mengubah RAB berstatus Draft atau Dikembalikan.
+        </div>
+
+        <div class="grid gap-5 xl:grid-cols-[1fr_280px]">
+            <!-- Tabel rincian -->
+            <div class="card overflow-hidden">
+                <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4">
+                    <p class="text-sm font-bold text-slate-800">Rincian anggaran</p>
+                    <span class="text-xs text-slate-400">VOL dan jumlah dihitung otomatis, jumlah dibulatkan ke bawah ke ribuan.</span>
+                    <button v-if="bisaEdit" class="btn-primary ms-auto" @click="showAkun = true">+ Akun</button>
+                </div>
+
+                <div v-if="!rows.length" class="p-12 text-center">
+                    <p class="font-semibold text-slate-700">RAB masih kosong.</p>
+                    <p class="mt-1 text-sm text-slate-500">Mulai dengan menambah akun belanja, lalu isi item di bawahnya.</p>
+                    <button v-if="bisaEdit" class="btn-primary mt-4" @click="showAkun = true">+ Akun</button>
+                </div>
+
+                <div v-else class="overflow-x-auto">
+                    <table class="tbl text-[13px]">
+                        <thead>
+                            <tr>
+                                <th>Uraian</th>
+                                <th class="w-52">Rincian volume</th>
+                                <th class="w-24 !text-right">Vol</th>
+                                <th class="w-32 !text-right">Harga satuan</th>
+                                <th class="w-36 !text-right">Jumlah</th>
+                                <th class="w-14">SD</th>
+                                <th v-if="bisaEdit" class="w-40"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template v-for="r in flat" :key="r.id">
+                                <!-- Baris tampil -->
+                                <tr v-if="editId !== r.id" :class="{ 'bg-brand-50/70': r.jenis === 'akun', 'bg-slate-50/70': r.jenis === 'kelompok' }">
+                                    <td :style="{ paddingLeft: 16 + r.depth * 22 + 'px' }">
+                                        <template v-if="r.jenis === 'akun'">
+                                            <span class="font-mono font-bold text-brand-700">{{ r.akun?.kode }}</span>
+                                            <span class="ms-2 font-bold text-slate-900">{{ r.akun?.uraian }}</span>
+                                        </template>
+                                        <span v-else-if="r.jenis === 'kelompok'" class="font-semibold text-slate-800">{{ r.uraian }}</span>
+                                        <template v-else>
+                                            <span class="text-slate-700">- {{ r.uraian }}</span>
+                                            <span v-if="r.catatan" class="block text-[11px] text-slate-400">{{ r.catatan }}</span>
+                                        </template>
+                                    </td>
+                                    <td class="text-xs text-slate-500">{{ r.jenis === 'item' ? faktorTeks(r) : '' }}</td>
+                                    <td class="text-right tabular-nums">{{ r.jenis === 'item' ? `${angka(r.volume)} ${r.satuan}` : '' }}</td>
+                                    <td class="text-right tabular-nums">{{ r.jenis === 'item' ? angka(r.harga_satuan) : '' }}</td>
+                                    <td class="text-right font-semibold tabular-nums" :class="r.jenis === 'item' ? 'text-slate-800' : 'text-slate-900'">{{ angka(r.jumlah) }}</td>
+                                    <td class="text-xs">{{ r.jenis === 'item' ? sumberDanas.find((s) => s.id === r.sumber_dana_id)?.kode : '' }}</td>
+                                    <td v-if="bisaEdit" class="whitespace-nowrap text-right text-xs">
+                                        <template v-if="r.jenis !== 'item'">
+                                            <button class="link-action" @click="mulaiItem(r)">+ Item</button>
+                                            <button class="link-action ms-2" @click="bukaKelompok(r)">+ Kelompok</button>
+                                            <button v-if="r.jenis === 'kelompok'" class="link-action ms-2" @click="bukaKelompok(null, r)">Ubah</button>
+                                        </template>
+                                        <button v-else class="link-action" @click="mulaiItem(null, r)">Ubah</button>
+                                        <button class="ms-2 font-medium text-red-600 hover:underline" @click="hapus(r)">Hapus</button>
+                                    </td>
+                                </tr>
+
+                                <!-- Baris sunting (ubah item) -->
+                                <tr v-if="editId === r.id || posisiBaru?.setelah === r.id" class="bg-lime-50/60">
+                                    <td :colspan="bisaEdit ? 7 : 6" class="!p-0">
+                                        <form class="space-y-3 border-y-2 border-lime-300 p-4" :style="{ paddingLeft: 16 + (editId === r.id ? r.depth : posisiBaru.depth) * 22 + 'px' }" @submit.prevent="simpanItem" @keydown.esc="batalItem">
+                                            <div class="grid gap-3 md:grid-cols-[1fr_160px_150px_110px]">
+                                                <div>
+                                                    <InputLabel value="Uraian item" />
+                                                    <TextInput id="item-uraian" v-model="item.uraian" placeholder="mis. Honor narasumber eselon II" />
+                                                    <InputError :message="item.errors.uraian" class="mt-1" />
+                                                </div>
+                                                <div>
+                                                    <InputLabel value="Harga satuan (Rp)" />
+                                                    <TextInput v-model="item.harga_satuan" type="number" min="0" class="text-right" />
+                                                    <InputError :message="item.errors.harga_satuan" class="mt-1" />
+                                                </div>
+                                                <div>
+                                                    <InputLabel value="Sumber dana" />
+                                                    <select v-model="item.sumber_dana_id" class="input">
+                                                        <option v-for="s in sumberDanas" :key="s.id" :value="s.id">{{ s.kode }}</option>
+                                                    </select>
+                                                </div>
+                                                <div>
+                                                    <InputLabel value="KPPN" />
+                                                    <select v-model="item.kppn_id" class="input">
+                                                        <option v-for="k in kppns" :key="k.id" :value="k.id">{{ k.kode }}</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div class="flex flex-wrap items-end gap-2">
+                                                <template v-for="i in faktorTampil" :key="i">
+                                                    <span v-if="i > 1" class="pb-2.5 font-bold text-slate-400">×</span>
+                                                    <div class="w-36">
+                                                        <InputLabel :value="`Faktor ${i}`" />
+                                                        <div class="flex">
+                                                            <input v-model="item[`f${i}_vol`]" type="number" step="any" min="0" class="input !w-16 rounded-r-none text-right" />
+                                                            <select v-model="item[`f${i}_sat`]" class="input rounded-l-none border-l-0 !px-2">
+                                                                <option value="">sat</option>
+                                                                <option v-for="s in satuans" :key="s" :value="s">{{ s }}</option>
+                                                            </select>
+                                                        </div>
+                                                    </div>
+                                                </template>
+                                                <button v-if="faktorTampil < 4" type="button" class="pb-2.5 text-xs font-semibold text-brand-700 hover:underline" @click="faktorTampil++">+ faktor</button>
+                                                <div class="ms-auto flex items-end gap-4 text-right">
+                                                    <div>
+                                                        <p class="text-[11px] font-semibold uppercase text-slate-400">Vol</p>
+                                                        <p class="font-bold tabular-nums">{{ angka(pratinjau.vol) }}</p>
+                                                    </div>
+                                                    <div>
+                                                        <p class="text-[11px] font-semibold uppercase text-slate-400">Jumlah</p>
+                                                        <p class="text-lg font-extrabold tabular-nums text-brand-800">{{ rupiah(pratinjau.jumlah) }}</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <InputError :message="item.errors.f1_vol || item.errors.f1_sat || item.errors.f2_vol || item.errors.f2_sat || item.errors.f3_vol || item.errors.f3_sat || item.errors.f4_vol || item.errors.f4_sat" />
+                                            <div class="flex items-center gap-3">
+                                                <TextInput v-model="item.catatan" placeholder="Catatan (opsional), mis. dasar SBM" class="max-w-md text-xs" />
+                                                <span class="ms-auto text-[11px] text-slate-400">Enter untuk simpan, Esc untuk batal</span>
+                                                <SecondaryButton @click="batalItem">Batal</SecondaryButton>
+                                                <button class="btn-primary" :disabled="item.processing">Simpan item</button>
+                                            </div>
+                                        </form>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                        <tfoot>
+                            <tr class="bg-brand-900 text-white">
+                                <td colspan="4" class="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider">Total</td>
+                                <td class="px-4 py-3 text-right font-extrabold tabular-nums">{{ angka(rab.total) }}</td>
+                                <td :colspan="bisaEdit ? 2 : 1"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Panel samping -->
+            <div class="space-y-5">
+                <div class="card p-5">
+                    <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Volume keluaran</p>
+                    <form class="mt-3 flex gap-2" @submit.prevent="simpanOutput">
+                        <TextInput v-model="outForm.volume" type="number" step="any" min="0" class="w-24 text-right" :disabled="!bisaEdit" />
+                        <select v-model="outForm.satuan" class="input" :disabled="!bisaEdit">
+                            <option :value="null">-</option>
+                            <option v-for="s in satuans" :key="s" :value="s">{{ s }}</option>
+                        </select>
+                        <button v-if="bisaEdit && outForm.isDirty" class="btn-primary !px-3">Simpan</button>
+                    </form>
+                </div>
+                <div class="card p-5">
+                    <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Per jenis belanja</p>
+                    <div v-for="(n, jb) in perJenis" :key="jb" class="mt-3 flex justify-between text-sm">
+                        <span class="text-slate-600">{{ jb }}</span>
+                        <span class="font-semibold tabular-nums">{{ rupiah(n) }}</span>
+                    </div>
+                    <p v-if="!Object.keys(perJenis).length" class="mt-3 text-sm text-slate-400">Belum ada akun.</p>
+                </div>
+                <div class="rounded-2xl bg-brand-900 p-5 text-sm text-brand-100">
+                    <p class="font-bold text-lime-300">Cara mengisi</p>
+                    <ol class="mt-2 list-decimal space-y-1 ps-4 text-xs leading-relaxed">
+                        <li>Tambah akun belanja (mis. 521211 Belanja Bahan).</li>
+                        <li>Pakai kelompok bila perlu, mis. "Konsumsi rapat".</li>
+                        <li>Isi item: faktor volume × harga. Contoh 9 ORG × 2 HR.</li>
+                        <li>Jumlah dan total terhitung sendiri.</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal pilih akun -->
+        <Modal :show="showAkun" max-width="xl" @close="showAkun = false">
+            <div class="p-7">
+                <h3 class="text-lg font-bold text-slate-900">Pilih akun belanja</h3>
+                <div class="relative mt-4">
+                    <Icon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <TextInput v-model="cariAkun" placeholder="Cari kode atau nama akun" class="pl-9" autofocus />
+                </div>
+                <div class="mt-3 max-h-80 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">
+                    <button v-for="a in akunPilihan" :key="a.id" type="button" class="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-brand-50" :disabled="akunForm.processing" @click="pilihAkun(a)">
+                        <span class="font-mono font-bold text-brand-700">{{ a.kode }}</span>
+                        <span class="flex-1 text-slate-700">{{ a.uraian }}</span>
+                        <span class="text-xs text-slate-400">{{ a.jenis_belanja?.nama }}</span>
+                    </button>
+                    <p v-if="!akunPilihan.length" class="p-4 text-center text-sm text-slate-400">Tidak ada akun yang cocok.</p>
+                </div>
+                <InputError :message="akunForm.errors.akun_id" class="mt-2" />
+            </div>
+        </Modal>
+
+        <!-- Modal kelompok -->
+        <Modal :show="showKel" max-width="md" @close="showKel = false">
+            <form class="space-y-4 p-7" @submit.prevent="simpanKelompok">
+                <h3 class="text-lg font-bold text-slate-900">{{ kelEdit ? 'Ubah' : 'Tambah' }} kelompok</h3>
+                <div>
+                    <InputLabel value="Nama kelompok" />
+                    <TextInput v-model="kelForm.uraian" placeholder="mis. Konsumsi rapat" required autofocus />
+                    <InputError :message="kelForm.errors.uraian" class="mt-1" />
+                </div>
+                <div class="flex justify-end gap-3">
+                    <SecondaryButton @click="showKel = false">Batal</SecondaryButton>
+                    <button class="btn-primary" :disabled="kelForm.processing">Simpan</button>
+                </div>
+            </form>
+        </Modal>
+    </AuthenticatedLayout>
+</template>

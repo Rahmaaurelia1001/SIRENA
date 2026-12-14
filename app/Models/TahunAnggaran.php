@@ -30,7 +30,7 @@ class TahunAnggaran extends Model
 
     public function getStatusLabelAttribute(): string
     {
-        return self::STATUS[$this->status] ?? $this->status;
+        return self::STATUS[$this->status] ?? (string) $this->status;
     }
 
     /** TA yang sedang dipilih pengguna (session), atau TA bawaan. */

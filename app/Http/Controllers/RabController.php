@@ -1,0 +1,208 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Akun;
+use App\Models\KodeAnggaran;
+use App\Models\Kppn;
+use App\Models\Rab;
+use App\Models\RabRincian;
+use App\Models\Satuan;
+use App\Models\SumberDana;
+use App\Models\TahunAnggaran;
+use App\Models\User;
+use App\Services\RabCalculator;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class RabController extends Controller
+{
+    public function __construct(private RabCalculator $calc) {}
+
+    /** Daftar sub komponen milik unit PIC beserta status RAB-nya. */
+    public function index(Request $request): Response
+    {
+        $user = $request->user();
+        $ta = TahunAnggaran::current();
+
+        $subs = KodeAnggaran::where('tahun_anggaran_id', $ta?->id)
+            ->where('level', 'sub_komponen')
+            ->where('is_active', true)
+            ->when(! $user->isAdmin(), fn ($q) => $q->where('unit_id', $user->unit_id))
+            ->when($user->isAdmin() && $request->unit, fn ($q) => $q->where('unit_id', $request->unit))
+            ->with(['parent.parent', 'unit:id,kode'])
+            ->orderBy('urutan')
+            ->get();
+
+        $rabs = Rab::where('tahun_anggaran_id', $ta?->id)->whereIn('sub_komponen_id', $subs->pluck('id'))->get()->keyBy('sub_komponen_id');
+
+        return Inertia::render('Rab/Index', [
+            'ta' => $ta?->only('id', 'tahun', 'status', 'status_label', 'batas_input'),
+            'items' => $subs->map(fn ($s) => [
+                'id' => $s->id,
+                'kode' => $s->kode,
+                'uraian' => $s->uraian,
+                'satuan' => $s->satuan,
+                'unit' => $s->unit?->kode,
+                'komponen' => $s->parent ? ['kode' => $s->parent->kode, 'uraian' => $s->parent->uraian] : null,
+                'ro' => $s->parent?->parent ? ['kode' => $s->parent->parent->kode, 'uraian' => $s->parent->parent->uraian] : null,
+                'rab' => ($r = $rabs[$s->id] ?? null) ? ['id' => $r->id, 'status' => $r->status, 'status_label' => $r->status_label, 'total' => $r->total, 'updated_at' => $r->updated_at] : null,
+            ]),
+            'statuses' => Rab::STATUS,
+        ]);
+    }
+
+    /** Buka (atau buat draft) RAB untuk sebuah sub komponen. */
+    public function buka(Request $request, KodeAnggaran $sub): RedirectResponse
+    {
+        abort_unless($sub->level === 'sub_komponen', 404);
+        $user = $request->user();
+        abort_unless($user->isAdmin() || $sub->unit_id === $user->unit_id, 403);
+
+        $rab = Rab::where('tahun_anggaran_id', $sub->tahun_anggaran_id)->where('sub_komponen_id', $sub->id)->first();
+        if (! $rab) {
+            abort_unless($user->role === User::ROLE_PIC, 403, 'Hanya PIC unit yang dapat membuat RAB.');
+            $rab = Rab::create([
+                'tahun_anggaran_id' => $sub->tahun_anggaran_id,
+                'sub_komponen_id' => $sub->id,
+                'unit_id' => $sub->unit_id,
+                'satuan' => $sub->satuan,
+                'created_by' => $user->id,
+                'updated_by' => $user->id,
+            ]);
+        }
+
+        return redirect()->route('rab.show', $rab);
+    }
+
+    public function show(Request $request, Rab $rab): Response
+    {
+        $user = $request->user();
+        abort_unless($user->isAdmin() || $rab->unit_id === $user->unit_id || $rab->unit->approvingUnit()?->id === $user->unit_id, 403);
+
+        $rab->load(['subKomponen.parent.parent.parent.parent.parent', 'unit:id,kode,nama', 'tahunAnggaran:id,tahun']);
+
+        return Inertia::render('Rab/Show', [
+            'rab' => $rab,
+            'jalur' => collect($rab->subKomponen->jalur())->map(fn ($k) => ['level' => KodeAnggaran::LEVELS[$k->level], 'kode' => $k->kode, 'uraian' => $k->uraian]),
+            'rows' => $rab->rincians()->with('akun:id,kode,uraian,jenis_belanja_id')->get(),
+            'bisaEdit' => $this->bisaEdit($user, $rab),
+            'akuns' => Akun::where('is_active', true)->with('jenisBelanja:id,nama')->orderBy('kode')->get(['id', 'kode', 'uraian', 'jenis_belanja_id']),
+            'satuans' => Satuan::where('is_active', true)->orderBy('kode')->pluck('kode'),
+            'sumberDanas' => SumberDana::where('is_active', true)->orderBy('kode')->get(['id', 'kode']),
+            'kppns' => Kppn::where('is_active', true)->orderByDesc('is_default')->get(['id', 'kode', 'nama', 'is_default']),
+        ]);
+    }
+
+    public function update(Request $request, Rab $rab): RedirectResponse
+    {
+        $this->pastikanBisaEdit($request->user(), $rab);
+        $rab->update($request->validate([
+            'volume' => ['required', 'numeric', 'min:0'],
+            'satuan' => ['nullable', 'string', 'max:30'],
+        ]) + ['updated_by' => $request->user()->id]);
+
+        return back()->with('success', 'Volume keluaran disimpan.');
+    }
+
+    public function tambahBaris(Request $request, Rab $rab): RedirectResponse
+    {
+        $this->pastikanBisaEdit($request->user(), $rab);
+        $data = $this->validasiBaris($request, $rab);
+        $data['urutan'] = (int) $rab->rincians()->max('urutan') + 1;
+        $rab->rincians()->create($data);
+        $this->selesai($request, $rab);
+
+        return back()->with('success', 'Baris ditambahkan.');
+    }
+
+    public function ubahBaris(Request $request, Rab $rab, RabRincian $baris): RedirectResponse
+    {
+        abort_unless($baris->rab_id === $rab->id, 404);
+        $this->pastikanBisaEdit($request->user(), $rab);
+        $baris->update($this->validasiBaris($request, $rab, $baris));
+        $this->selesai($request, $rab);
+
+        return back()->with('success', 'Baris disimpan.');
+    }
+
+    public function hapusBaris(Request $request, Rab $rab, RabRincian $baris): RedirectResponse
+    {
+        abort_unless($baris->rab_id === $rab->id, 404);
+        $this->pastikanBisaEdit($request->user(), $rab);
+        $baris->delete();
+        $this->selesai($request, $rab);
+
+        return back()->with('success', 'Baris dihapus.');
+    }
+
+    private function validasiBaris(Request $request, Rab $rab, ?RabRincian $baris = null): array
+    {
+        $jenis = $baris?->jenis ?? $request->input('jenis');
+        $induk = Rule::exists('rab_rincians', 'id')->where('rab_id', $rab->id);
+
+        $rules = match ($jenis) {
+            'akun' => [
+                'akun_id' => ['required', Rule::exists('akuns', 'id')->where('is_active', true),
+                    Rule::unique('rab_rincians', 'akun_id')->where('rab_id', $rab->id)->where('jenis', 'akun')->ignore($baris?->id)],
+            ],
+            'kelompok' => [
+                'parent_id' => [$baris ? 'prohibited' : 'required', $induk->whereIn('jenis', ['akun', 'kelompok'])],
+                'uraian' => ['required', 'string', 'max:255'],
+            ],
+            'item' => [
+                'parent_id' => [$baris ? 'prohibited' : 'required', $induk->whereIn('jenis', ['akun', 'kelompok'])],
+                'uraian' => ['required', 'string', 'max:255'],
+                'f1_vol' => ['required', 'numeric', 'gt:0'],
+                'f1_sat' => ['required', 'string', 'max:20'],
+                'f2_vol' => ['nullable', 'numeric', 'gt:0', 'required_with:f2_sat'],
+                'f2_sat' => ['nullable', 'string', 'max:20', 'required_with:f2_vol'],
+                'f3_vol' => ['nullable', 'numeric', 'gt:0', 'required_with:f3_sat'],
+                'f3_sat' => ['nullable', 'string', 'max:20', 'required_with:f3_vol'],
+                'f4_vol' => ['nullable', 'numeric', 'gt:0', 'required_with:f4_sat'],
+                'f4_sat' => ['nullable', 'string', 'max:20', 'required_with:f4_vol'],
+                'satuan' => ['nullable', 'string', 'max:20'],
+                'harga_satuan' => ['required', 'integer', 'min:0'],
+                'sumber_dana_id' => ['required', Rule::exists('sumber_danas', 'id')],
+                'kppn_id' => ['nullable', Rule::exists('kppns', 'id')],
+                'catatan' => ['nullable', 'string', 'max:255'],
+            ],
+            default => abort(422, 'Jenis baris tidak dikenal.'),
+        };
+
+        $data = $request->validate($rules + ($baris ? [] : ['jenis' => ['required']]));
+
+        if ($jenis === 'item') {
+            $data['satuan'] = ($data['satuan'] ?? null) ?: $this->satuanGabungan($data);
+        }
+
+        return $data;
+    }
+
+    /** Satuan hasil, mis. 9 ORG x 2 HR = OH (dibuat dari huruf awal tiap satuan). */
+    private function satuanGabungan(array $d): string
+    {
+        $sat = array_values(array_filter([$d['f1_sat'] ?? null, $d['f2_sat'] ?? null, $d['f3_sat'] ?? null, $d['f4_sat'] ?? null]));
+
+        return count($sat) === 1 ? $sat[0] : implode('', array_map(fn ($s) => strtoupper(mb_substr($s, 0, 1)), $sat));
+    }
+
+    private function selesai(Request $request, Rab $rab): void
+    {
+        $rab->updated_by = $request->user()->id;
+        $this->calc->hitungUlang($rab);
+    }
+
+    private function bisaEdit(User $user, Rab $rab): bool
+    {
+        return $user->role === User::ROLE_PIC && $user->unit_id === $rab->unit_id && $rab->bisaDiedit();
+    }
+
+    private function pastikanBisaEdit(User $user, Rab $rab): void
+    {
+        abort_unless($this->bisaEdit($user, $rab), 403, 'RAB ini tidak bisa diubah.');
+    }
+}

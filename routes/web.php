@@ -2,11 +2,14 @@
 
 use App\Http\Controllers\Admin\AkunController;
 use App\Http\Controllers\Admin\JenisBelanjaController;
+use App\Http\Controllers\Admin\KodeAnggaranController;
+use App\Http\Controllers\Admin\LookupController;
 use App\Http\Controllers\Admin\SatuanController;
 use App\Http\Controllers\Admin\UnitController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RabController;
 use App\Http\Controllers\TahunAnggaranController;
 use Illuminate\Support\Facades\Route;
 
@@ -17,6 +20,14 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::get('/rab', [RabController::class, 'index'])->middleware('role:pic,admin')->name('rab.index');
+    Route::post('/rab/buka/{sub}', [RabController::class, 'buka'])->name('rab.buka');
+    Route::get('/rab/{rab}', [RabController::class, 'show'])->name('rab.show');
+    Route::put('/rab/{rab}', [RabController::class, 'update'])->name('rab.update');
+    Route::post('/rab/{rab}/baris', [RabController::class, 'tambahBaris'])->name('rab.baris.store');
+    Route::put('/rab/{rab}/baris/{baris}', [RabController::class, 'ubahBaris'])->name('rab.baris.update');
+    Route::delete('/rab/{rab}/baris/{baris}', [RabController::class, 'hapusBaris'])->name('rab.baris.destroy');
+
     Route::post('/tahun-anggaran/pilih', [TahunAnggaranController::class, 'pilih'])->name('ta.pilih');
 
     Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
@@ -46,6 +57,18 @@ Route::middleware('auth')->group(function () {
             Route::post('/jenis-belanja', [JenisBelanjaController::class, 'store'])->name('jenis.store');
             Route::put('/jenis-belanja/{jenisBelanja}', [JenisBelanjaController::class, 'update'])->name('jenis.update');
             Route::delete('/jenis-belanja/{jenisBelanja}', [JenisBelanjaController::class, 'destroy'])->name('jenis.destroy');
+
+            Route::get('/kode-anggaran', [KodeAnggaranController::class, 'index'])->name('kode.index');
+            Route::post('/kode-anggaran', [KodeAnggaranController::class, 'store'])->name('kode.store');
+            Route::put('/kode-anggaran/{kode}', [KodeAnggaranController::class, 'update'])->name('kode.update');
+            Route::patch('/kode-anggaran/{kode}/status', [KodeAnggaranController::class, 'toggleActive'])->name('kode.toggle');
+            Route::post('/kode-anggaran/impor/cek', [KodeAnggaranController::class, 'cekImpor'])->name('kode.impor.cek');
+            Route::post('/kode-anggaran/impor', [KodeAnggaranController::class, 'impor'])->name('kode.impor');
+
+            Route::get('/lookup/{jenis}', [LookupController::class, 'index'])->name('lookup.index');
+            Route::post('/lookup/{jenis}', [LookupController::class, 'store'])->name('lookup.store');
+            Route::put('/lookup/{jenis}/{id}', [LookupController::class, 'update'])->name('lookup.update');
+            Route::patch('/lookup/{jenis}/{id}/status', [LookupController::class, 'toggleActive'])->name('lookup.toggle');
 
             Route::get('/satuan', [SatuanController::class, 'index'])->name('satuans.index');
             Route::post('/satuan', [SatuanController::class, 'store'])->name('satuans.store');

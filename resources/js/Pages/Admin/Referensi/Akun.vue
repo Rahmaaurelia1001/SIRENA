@@ -43,7 +43,7 @@ function submit() {
 
 <template>
     <AuthenticatedLayout title="Referensi">
-        <PageHeader eyebrow="Master data" title="Referensi" subtitle="Kelola unit, akun BAS, jenis belanja, dan satuan yang dipakai di seluruh SIRENA.">
+        <PageHeader eyebrow="Master data" title="Referensi" subtitle="Kelola unit, kode anggaran, akun BAS, jenis belanja, satuan, sumber dana, dan KPPN.">
             <template #actions>
                 <button class="btn-primary" @click="open()">+ Akun</button>
             </template>
