@@ -3,13 +3,15 @@
 namespace Database\Seeders;
 
 use App\Models\Akun;
+use App\Models\JenisBelanja;
 use Illuminate\Database\Seeder;
 
 class AkunSeeder extends Seeder
 {
     /**
-     * Akun BAS yang dipakai di Longlist Pagu TA 2027 (semua sheet tahap).
-     * Uraian disalin apa adanya dari longlist; admin bisa menambah akun baru.
+     * Isi awal saja: 46 akun BAS dari Longlist Pagu TA 2027.
+     * Setelah itu akun dikelola admin di menu Referensi > Akun BAS.
+     * Hanya menambah yang belum ada, tidak menimpa perubahan admin.
      */
     public function run(): void
     {
@@ -63,13 +65,11 @@ class AkunSeeder extends Seeder
         ];
 
         foreach ($akun as $kode => $uraian) {
-            Akun::updateOrCreate(
-                ['kode' => (string) $kode],
-                ['uraian' => $uraian, 'jenis_belanja' => Akun::jenisDariKode((string) $kode), 'is_active' => true],
+            $kode = (string) $kode;
+            Akun::firstOrCreate(
+                ['kode' => $kode],
+                ['uraian' => $uraian, 'jenis_belanja_id' => JenisBelanja::untukKode($kode)?->id],
             );
         }
-
-        // Akun isian sementara (H2) yang tidak ada di longlist dihapus.
-        Akun::whereNotIn('kode', array_map('strval', array_keys($akun)))->delete();
     }
 }

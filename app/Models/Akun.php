@@ -3,24 +3,19 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Akun extends Model
 {
-    protected $fillable = ['kode', 'uraian', 'jenis_belanja', 'is_active'];
+    protected $fillable = ['kode', 'uraian', 'jenis_belanja_id', 'is_active'];
 
     protected function casts(): array
     {
         return ['is_active' => 'boolean'];
     }
 
-    /** BR-05: jenis belanja mengikuti 2 digit awal akun. */
-    public static function jenisDariKode(string $kode): string
+    public function jenisBelanja(): BelongsTo
     {
-        return match (substr($kode, 0, 2)) {
-            '51' => 'Pegawai',
-            '52' => 'Barang',
-            '53' => 'Modal',
-            default => 'Lainnya',
-        };
+        return $this->belongsTo(JenisBelanja::class);
     }
 }

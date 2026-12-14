@@ -8,8 +8,8 @@ use Illuminate\Database\Seeder;
 class UnitSeeder extends Seeder
 {
     /**
-     * Struktur unit dari blueprint. Pemetaan UMUM 1/2/3 masih dugaan
-     * (UMUM 1 Kepegawaian, UMUM 2 Keuangan & RT, UMUM 3 Umum Perencanaan).
+     * Isi awal struktur unit dari blueprint dan longlist 2027.
+     * Setelah itu unit dikelola admin di menu Referensi > Unit.
      */
     public function run(): void
     {
@@ -37,13 +37,13 @@ class UnitSeeder extends Seeder
         ];
 
         foreach ($struktur as [$namaInduk, $jenis, $anak]) {
-            $induk = Unit::updateOrCreate(
+            $induk = Unit::firstOrCreate(
                 ['nama' => $namaInduk, 'parent_id' => null],
                 ['jenis' => $jenis],
             );
 
             foreach ($anak as [$kode, $nama]) {
-                Unit::updateOrCreate(
+                Unit::firstOrCreate(
                     ['kode' => $kode],
                     ['nama' => $nama, 'jenis' => 'unit', 'parent_id' => $induk->id],
                 );
@@ -52,6 +52,6 @@ class UnitSeeder extends Seeder
 
         // K-06: RAB Widyaiswara disetujui Kabag Umum.
         $bagianUmum = Unit::where('nama', 'Bagian Umum')->whereNull('parent_id')->first();
-        Unit::where('kode', 'WI')->update(['approver_unit_id' => $bagianUmum->id]);
+        Unit::where('kode', 'WI')->whereNull('approver_unit_id')->update(['approver_unit_id' => $bagianUmum->id]);
     }
 }

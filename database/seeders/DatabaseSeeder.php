@@ -10,13 +10,13 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call([UnitSeeder::class, AkunSeeder::class]);
+        $this->call([UnitSeeder::class, AkunSeeder::class, SatuanSeeder::class]);
 
         // Akun Admin Umper awal; email dan kata sandi diatur di .env.
         $password = env('SEED_PASSWORD', 'password');
         $umper = Unit::where('kode', 'UMUM 3')->first();
 
-        User::updateOrCreate(
+        User::firstOrCreate(
             ['email' => env('ADMIN_EMAIL', 'admin@sirena.test')],
             ['name' => 'Admin Umper', 'role' => User::ROLE_ADMIN, 'unit_id' => $umper?->id, 'is_active' => true, 'password' => $password],
         );
@@ -25,7 +25,7 @@ class DatabaseSeeder extends Seeder
         if (app()->environment('local')) {
             foreach (Unit::where('jenis', 'unit')->get() as $unit) {
                 $slug = strtolower(str_replace(' ', '', $unit->kode));
-                User::updateOrCreate(
+                User::firstOrCreate(
                     ['email' => "pic.{$slug}@sirena.test"],
                     ['name' => "PIC {$unit->kode}", 'role' => User::ROLE_PIC, 'unit_id' => $unit->id, 'is_active' => true, 'password' => $password],
                 );
@@ -39,13 +39,13 @@ class DatabaseSeeder extends Seeder
             ];
             foreach ($kabid as $nama => $prefix) {
                 $unit = Unit::where('nama', $nama)->whereNull('parent_id')->first();
-                User::updateOrCreate(
+                User::firstOrCreate(
                     ['email' => "{$prefix}@sirena.test"],
                     ['name' => ($unit->jenis === 'bagian' ? 'Kabag ' : 'Kabid ').str_replace(['Bidang ', 'Bagian '], '', $nama), 'role' => User::ROLE_KABID, 'unit_id' => $unit->id, 'is_active' => true, 'password' => $password],
                 );
             }
 
-            User::updateOrCreate(
+            User::firstOrCreate(
                 ['email' => 'kapus@sirena.test'],
                 ['name' => 'Kapus (Pimpinan)', 'role' => User::ROLE_PIMPINAN, 'is_active' => true, 'password' => $password],
             );

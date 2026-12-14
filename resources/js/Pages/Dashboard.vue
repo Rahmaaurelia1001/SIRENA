@@ -46,11 +46,11 @@ const tugas = {
                         <p class="text-sm text-gray-500">Pengguna aktif</p>
                         <p class="mt-1 text-3xl font-bold text-teal-700">{{ stats.pengguna }}</p>
                     </Link>
-                    <Link :href="route('admin.units.index')" class="rounded-lg bg-white p-5 shadow-sm hover:ring-2 hover:ring-teal-200">
+                    <Link :href="route('admin.ref.units.index')" class="rounded-lg bg-white p-5 shadow-sm hover:ring-2 hover:ring-teal-200">
                         <p class="text-sm text-gray-500">Unit pengusul RAB</p>
                         <p class="mt-1 text-3xl font-bold text-teal-700">{{ stats.unit }}</p>
                     </Link>
-                    <Link :href="route('admin.akuns.index')" class="rounded-lg bg-white p-5 shadow-sm hover:ring-2 hover:ring-teal-200">
+                    <Link :href="route('admin.ref.akuns.index')" class="rounded-lg bg-white p-5 shadow-sm hover:ring-2 hover:ring-teal-200">
                         <p class="text-sm text-gray-500">Akun BAS aktif</p>
                         <p class="mt-1 text-3xl font-bold text-teal-700">{{ stats.akun }}</p>
                     </Link>

@@ -18,8 +18,7 @@ const menu = computed(() => {
     if (user.value.role === 'admin') {
         items.push(
             { label: 'Kelola Pengguna', route: 'admin.users.index', match: 'admin.users.*' },
-            { label: 'Unit', route: 'admin.units.index', match: 'admin.units.*' },
-            { label: 'Akun BAS', route: 'admin.akuns.index', match: 'admin.akuns.*' },
+            { label: 'Referensi', route: 'admin.ref.units.index', match: 'admin.ref.*' },
         );
     }
     return items;

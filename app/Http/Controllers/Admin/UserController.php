@@ -89,7 +89,7 @@ class UserController extends Controller
                     if ($role === User::ROLE_PIC) {
                         $q->where('jenis', 'unit');
                     } elseif ($role === User::ROLE_KABID) {
-                        $q->where('jenis', '!=', 'unit');
+                        $q->where('jenis', '<>', 'unit');
                     }
                 }),
             ],
