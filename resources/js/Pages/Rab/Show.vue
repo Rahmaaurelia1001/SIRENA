@@ -198,7 +198,7 @@ const posisiBaru = computed(() => {
             <div class="card overflow-hidden">
                 <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4">
                     <p class="text-sm font-bold text-slate-800">Rincian anggaran</p>
-                    <span class="text-xs text-slate-400">VOL dan jumlah dihitung otomatis, jumlah dibulatkan ke bawah ke ribuan.</span>
+                    <span class="text-xs text-slate-400">VOL dan jumlah dihitung otomatis.</span>
                     <button v-if="bisaEdit" class="btn-primary ms-auto" @click="showAkun = true">+ Akun</button>
                 </div>
 

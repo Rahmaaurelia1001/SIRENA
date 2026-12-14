@@ -15,5 +15,5 @@ export function hitungVolume(f) {
     return isi.length ? Math.round(isi.reduce((a, b) => a * Number(b), 1) * 100) / 100 : 0;
 }
 export function hitungJumlah(volume, harga) {
-    return Math.floor(Math.round(volume * Number(harga || 0)) / 1000) * 1000;
+    return Math.round(volume * Number(harga || 0));
 }

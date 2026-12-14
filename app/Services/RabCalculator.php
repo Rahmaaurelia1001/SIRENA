@@ -8,7 +8,7 @@ use App\Models\RabRincian;
 /**
  * Satu-satunya tempat rumus RAB (BR-02 s.d. BR-04):
  * - VOL = hasil kali faktor volume yang diisi
- * - Jumlah item = VOL x Harga Satuan, dibulatkan ke bawah ke ribuan rupiah
+ * - Jumlah item = VOL x Harga Satuan, apa adanya (dibulatkan ke rupiah terdekat saja)
  * - Jumlah kelompok/akun dan total RAB = penjumlahan anaknya
  */
 class RabCalculator
@@ -25,10 +25,9 @@ class RabCalculator
 
     public static function jumlah(float $volume, int $harga): int
     {
-        // Bulatkan dulu ke rupiah agar 18 x 530.000 tidak jadi 9.539.999,99.
-        $rupiah = (int) round($volume * $harga);
-
-        return intdiv($rupiah, 1000) * 1000;
+        // Tanpa pembulatan ribuan (keputusan pengguna 14 Des 2026); round() hanya
+        // mencegah sisa pecahan desimal, mis. 2,5 x 3 = 7,4999999.
+        return (int) round($volume * $harga);
     }
 
     /** Hitung ulang semua baris dan total RAB, lalu simpan. */

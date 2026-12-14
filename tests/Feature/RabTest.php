@@ -48,11 +48,12 @@ class RabTest extends TestCase
         $this->pic = User::factory()->create(['role' => 'pic', 'unit_id' => $this->unit->id]);
     }
 
-    public function test_rumus_volume_dan_pembulatan_ribuan(): void
+    public function test_rumus_volume_dan_jumlah_tanpa_pembulatan(): void
     {
         $this->assertSame(18.0, RabCalculator::volume([9, 2, null, '']));
         $this->assertSame(9540000, RabCalculator::jumlah(18, 530000));
-        $this->assertSame(999000, RabCalculator::jumlah(3, 333333));
+        $this->assertSame(999999, RabCalculator::jumlah(3, 333333));
+        $this->assertSame(3500, RabCalculator::jumlah(7, 500));
         $this->assertSame(0.0, RabCalculator::volume([null, null]));
     }
 
@@ -72,13 +73,13 @@ class RabTest extends TestCase
         $this->post(route('rab.baris.store', $rab), ['parent_id' => $akun->id, 'f2_vol' => null, 'f2_sat' => null, 'harga_satuan' => 333333, 'f1_vol' => 3] + $item)->assertSessionHasNoErrors();
 
         $rab->refresh();
-        $this->assertSame(9540000 + 999000, $rab->total);
+        $this->assertSame(9540000 + 999999, $rab->total);
         $this->assertSame('OH', $rab->rincians()->where('harga_satuan', 530000)->first()->satuan);
         $this->assertSame(9540000, $kel->fresh()->jumlah);
 
         // Hapus kelompok ikut menghapus isinya dan total turun.
         $this->delete(route('rab.baris.destroy', [$rab, $kel]))->assertSessionHasNoErrors();
-        $this->assertSame(999000, $rab->fresh()->total);
+        $this->assertSame(999999, $rab->fresh()->total);
 
         // Akun yang sama tidak boleh dua kali.
         $this->post(route('rab.baris.store', $rab), ['jenis' => 'akun', 'akun_id' => Akun::first()->id])->assertSessionHasErrors('akun_id');
