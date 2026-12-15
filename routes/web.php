@@ -28,6 +28,11 @@ Route::middleware('auth')->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::get('/rab', [RabController::class, 'index'])->middleware('role:pic,admin')->name('rab.index');
     Route::post('/rab/buka/{sub}', [RabController::class, 'buka'])->name('rab.buka');
+    Route::middleware('role:pic')->group(function () {
+        Route::post('/sub-komponen', [\App\Http\Controllers\SubKomponenUnitController::class, 'store'])->name('subkomponen.store');
+        Route::put('/sub-komponen/{sub}', [\App\Http\Controllers\SubKomponenUnitController::class, 'update'])->name('subkomponen.update');
+        Route::delete('/sub-komponen/{sub}', [\App\Http\Controllers\SubKomponenUnitController::class, 'destroy'])->name('subkomponen.destroy');
+    });
     Route::get('/rab/{rab}', [RabController::class, 'show'])->name('rab.show');
     Route::put('/rab/{rab}', [RabController::class, 'update'])->name('rab.update');
     Route::post('/rab/{rab}/baris', [RabController::class, 'tambahBaris'])->name('rab.baris.store');

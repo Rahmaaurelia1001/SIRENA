@@ -52,9 +52,28 @@ class RabController extends Controller
                 'komponen' => $s->parent ? ['kode' => $s->parent->kode, 'uraian' => $s->parent->uraian] : null,
                 'ro' => $s->parent?->parent ? ['kode' => $s->parent->parent->kode, 'uraian' => $s->parent->parent->uraian] : null,
                 'rab' => ($r = $rabs[$s->id] ?? null) ? ['id' => $r->id, 'status' => $r->status, 'status_label' => $r->status_label, 'total' => $r->total, 'updated_at' => $r->updated_at] : null,
+                'buatan_pic' => (bool) $s->dibuat_oleh,
             ]),
             'statuses' => Rab::STATUS,
+            // PIC boleh menambah sub komponen unitnya sendiri di bawah komponen mana pun.
+            'komponens' => $user->role === User::ROLE_PIC && $ta ? $this->daftarKomponen($ta->id) : [],
+            'satuans' => $user->role === User::ROLE_PIC ? Satuan::where('is_active', true)->orderBy('kode')->get(['kode', 'nama']) : [],
         ]);
+    }
+
+    private function daftarKomponen(int $taId): array
+    {
+        $komponens = KodeAnggaran::where('tahun_anggaran_id', $taId)->where('level', 'komponen')->where('is_active', true)
+            ->with('parent:id,kode')->orderBy('urutan')->orderBy('id')->get(['id', 'parent_id', 'kode', 'uraian']);
+        $kodeAnak = KodeAnggaran::whereIn('parent_id', $komponens->pluck('id'))->get(['parent_id', 'kode'])->groupBy('parent_id');
+
+        return $komponens->map(fn ($k) => [
+            'id' => $k->id,
+            'ro' => $k->parent?->kode,
+            'kode' => $k->kode,
+            'uraian' => $k->uraian,
+            'terpakai' => ($kodeAnak[$k->id] ?? collect())->pluck('kode')->values(),
+        ])->all();
     }
 
     /** Buka (atau buat draft) RAB untuk sebuah sub komponen. */

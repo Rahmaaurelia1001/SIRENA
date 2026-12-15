@@ -28,7 +28,7 @@ class KodeAnggaran extends Model
         'sub_komponen' => 'Sub Komponen',
     ];
 
-    protected $fillable = ['tahun_anggaran_id', 'parent_id', 'level', 'kode', 'uraian', 'satuan', 'unit_id', 'sifat', 'urutan', 'is_active'];
+    protected $fillable = ['tahun_anggaran_id', 'parent_id', 'level', 'kode', 'uraian', 'satuan', 'unit_id', 'sifat', 'urutan', 'is_active', 'dibuat_oleh'];
 
     protected function casts(): array
     {
