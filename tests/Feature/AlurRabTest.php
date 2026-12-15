@@ -36,6 +36,10 @@ class AlurRabTest extends TestCase
         $this->actingAs($this->pic)->post(route('rab.aksi', [$this->rab, 'ajukan']))->assertSessionHasNoErrors();
         $this->assertSame('diajukan', $this->rab->fresh()->status);
 
+        // Kabid melihat tombol putusan di halaman RAB dan boleh memberi catatan.
+        $this->actingAs($this->kabid)->get(route('rab.show', $this->rab))->assertOk()
+            ->assertInertia(fn ($p) => $p->where('aksi', ['setujui', 'kembalikan'])->where('bolehMencatat', true));
+
         // Kabid melihatnya di daftar persetujuan dan wajib memberi catatan saat mengembalikan.
         $this->actingAs($this->kabid)->get(route('persetujuan.index'))->assertOk()->assertSee('Laporan');
         $this->post(route('rab.aksi', [$this->rab, 'kembalikan']))->assertSessionHasErrors('catatan');

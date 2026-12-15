@@ -85,7 +85,7 @@ class RabController extends Controller
         $user = $request->user();
         abort_unless($user->isAdmin() || $rab->unit_id === $user->unit_id || $this->alur->penyetuju($user, $rab) || $user->role === User::ROLE_PIMPINAN, 403);
 
-        $rab->load(['subKomponen.parent.parent.parent.parent.parent', 'unit:id,kode,nama', 'tahunAnggaran:id,tahun']);
+        $rab->load(['subKomponen.parent.parent.parent.parent.parent', 'unit:id,kode,nama,parent_id,approver_unit_id', 'tahunAnggaran:id,tahun']);
 
         return Inertia::render('Rab/Show', [
             'rab' => $rab,
