@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Aktivitas;
+use App\Models\PaguVersi;
 use App\Models\Rab;
 use App\Models\TahunAnggaran;
 use App\Models\User;
@@ -17,6 +18,9 @@ use Illuminate\Validation\ValidationException;
  *   diajukan --kembalikan (catatan wajib)--> dikembalikan
  *   disetujui --terima--> diterima                   (Admin Umper)
  *   disetujui --kembalikan (catatan wajib)--> dikembalikan   (Admin Umper)
+ *   diterima --buka--> disetujui (Admin bisa mengoreksi lagi)      ┐ hanya selama Pagu
+ *   diterima --kembalikan (catatan wajib)--> dikembalikan          ┘ Kebutuhan belum ditetapkan
+ *   Unit tanpa Kabid/Kabag aktif: Admin Umper boleh menyetujui/mengembalikan menggantikannya.
  */
 class RabWorkflow
 {
@@ -24,8 +28,9 @@ class RabWorkflow
         'ajukan' => ['dari' => ['draft', 'dikembalikan'], 'ke' => 'diajukan', 'label' => 'Mengajukan'],
         'tarik' => ['dari' => ['diajukan'], 'ke' => 'draft', 'label' => 'Menarik kembali'],
         'setujui' => ['dari' => ['diajukan'], 'ke' => 'disetujui', 'label' => 'Menyetujui'],
-        'kembalikan' => ['dari' => ['diajukan', 'disetujui'], 'ke' => 'dikembalikan', 'label' => 'Mengembalikan'],
+        'kembalikan' => ['dari' => ['diajukan', 'disetujui', 'diterima'], 'ke' => 'dikembalikan', 'label' => 'Mengembalikan'],
         'terima' => ['dari' => ['disetujui'], 'ke' => 'diterima', 'label' => 'Menerima'],
+        'buka' => ['dari' => ['diterima'], 'ke' => 'disetujui', 'label' => 'Membuka kembali'],
     ];
 
     public function bisa(User $user, Rab $rab, string $aksi): bool
@@ -36,10 +41,34 @@ class RabWorkflow
 
         return match ($aksi) {
             'ajukan', 'tarik' => $user->role === User::ROLE_PIC && $user->unit_id === $rab->unit_id,
-            'setujui' => $this->penyetuju($user, $rab),
-            'kembalikan' => $rab->status === 'diajukan' ? $this->penyetuju($user, $rab) : $user->isAdmin(),
+            'setujui' => $this->bolehMemutuskan($user, $rab),
+            'kembalikan' => match ($rab->status) {
+                'diajukan' => $this->bolehMemutuskan($user, $rab),
+                'diterima' => $user->isAdmin() && ! $this->kebutuhanDitetapkan($rab),
+                default => $user->isAdmin(),
+            },
             'terima' => $user->isAdmin(),
+            'buka' => $user->isAdmin() && ! $this->kebutuhanDitetapkan($rab),
         };
+    }
+
+    /** Kabid/Kabag penyetuju, atau Admin bila unit itu tidak punya Kabid/Kabag aktif. */
+    public function bolehMemutuskan(User $user, Rab $rab): bool
+    {
+        return $this->penyetuju($user, $rab) || ($user->isAdmin() && ! $this->adaPenyetuju($rab));
+    }
+
+    public function adaPenyetuju(Rab $rab): bool
+    {
+        $unitId = $rab->unit?->approvingUnit()?->id;
+
+        return $unitId && User::where('role', User::ROLE_KABID)->where('unit_id', $unitId)->where('is_active', true)->exists();
+    }
+
+    /** RAB yang sudah diterima terkunci permanen setelah ada Pagu Kebutuhan yang ditetapkan. */
+    public function kebutuhanDitetapkan(Rab $rab): bool
+    {
+        return PaguVersi::where('tahun_anggaran_id', $rab->tahun_anggaran_id)->where('tahap', 'kebutuhan')->where('status', 'final')->exists();
     }
 
     public function penyetuju(User $user, Rab $rab): bool

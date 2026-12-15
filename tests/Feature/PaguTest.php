@@ -122,4 +122,32 @@ class PaguTest extends TestCase
         $this->buat('kebutuhan')->assertSessionHasErrors('versi');
         $this->assertSame(0, PaguVersi::count());
     }
+
+    public function test_revisi_kebutuhan_menarik_rab_baru_dan_rab_diterima_ulang(): void
+    {
+        $this->buat('kebutuhan')->assertSessionHasNoErrors();
+        $awal = PaguVersi::firstOrFail();
+        app(\App\Services\PaguService::class)->tetapkan($awal);
+
+        // RAB C baru diterima setelah versi Awal dibuat.
+        $this->travel(5)->minutes();
+        $c = Rab::where('status', 'draft')->firstOrFail();
+        $c->update(['status' => 'disetujui']);
+        $this->actingAs($this->admin)->post(route('rab.aksi', [$c, 'terima']))->assertSessionHasNoErrors();
+
+        $this->actingAs($this->admin)->get(route('pagu.index'))->assertOk()
+            ->assertInertia(fn ($p) => $p->where('rabBelumMasuk', ['baru' => 1, 'diperbarui' => 0, 'dilepas' => 0]));
+
+        $this->buat('kebutuhan', ['alasan' => 'RAB REN 2 C terlambat'])->assertSessionHasNoErrors();
+        $rev = PaguVersi::latest('id')->firstOrFail();
+        $this->assertSame(3, $rev->items()->count());
+        $this->assertSame(60000, (int) $rev->items()->sum('jumlah'));
+        $this->assertSame(2, $awal->items()->count());
+    }
+
+    public function test_peringatan_rab_belum_diterima_saat_mulai_kebutuhan(): void
+    {
+        $this->actingAs($this->admin)->get(route('pagu.index'))->assertOk()
+            ->assertInertia(fn ($p) => $p->where('rabProses', ['Draft' => 1]));
+    }
 }

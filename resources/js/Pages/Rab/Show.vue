@@ -83,6 +83,7 @@ const alurTeks = {
     setujui: { judul: 'Setujui RAB ini?', tombol: 'Setujui', info: 'RAB diteruskan ke Admin Umper untuk diperiksa.', kelas: 'btn-primary' },
     terima: { judul: 'Terima RAB ini?', tombol: 'Terima', info: 'RAB masuk kompilasi usulan Umper dan terkunci.', kelas: 'btn-primary' },
     kembalikan: { judul: 'Kembalikan RAB ke PIC', tombol: 'Kembalikan', info: 'Tulis apa yang perlu diperbaiki. PIC akan melihat catatan ini.', kelas: 'btn-danger' },
+    buka: { judul: 'Buka kembali RAB ini?', tombol: 'Buka kembali', info: 'Status kembali ke Disetujui atasan sehingga Admin bisa mengoreksi, lalu menerima lagi. Bisa dilakukan selama Pagu Kebutuhan belum ditetapkan.', kelas: 'btn-primary' },
 };
 function bukaAlur(a) {
     alurForm.reset();
@@ -94,7 +95,7 @@ function jalankanAlur() {
 }
 const catatanKembali = computed(() => (props.rab.status === 'dikembalikan' ? props.riwayat.find((r) => r.kode_aksi === 'kembalikan') : null));
 const waktu = (t) => new Date(t).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-const ikonAksi = { ajukan: 'bg-sky-500', tarik: 'bg-slate-400', setujui: 'bg-brand-600', kembalikan: 'bg-red-500', terima: 'bg-lime-500' };
+const ikonAksi = { ajukan: 'bg-sky-500', tarik: 'bg-slate-400', setujui: 'bg-brand-600', kembalikan: 'bg-red-500', terima: 'bg-lime-500', buka: 'bg-amber-500' };
 
 // ---------- Pohon baris ----------
 const anak = computed(() => {
@@ -178,6 +179,13 @@ const item = useForm({
     satuan: '', harga_satuan: '', sumber_dana_id: sdDefault, kppn_id: kppnDefault, peran: 'utama', catatan: '',
 });
 const editId = ref(null); // id baris yang diedit, atau 'baru-<parentId>'
+
+// Satuan hasil: otomatis dari huruf awal tiap satuan faktor (9 ORG x 2 HARI = OH), boleh diganti.
+const satuanAuto = (r) => {
+    const sat = [1, 2, 3, 4].map((i) => r[`f${i}_sat`]).filter(Boolean);
+    return sat.length === 1 ? sat[0] : sat.map((x) => x.charAt(0).toUpperCase()).join('');
+};
+const satuanOtomatis = computed(() => satuanAuto(item));
 const faktorTampil = ref(1);
 
 function mulaiItem(parent, row = null) {
@@ -191,6 +199,8 @@ function mulaiItem(parent, row = null) {
     item.sumber_dana_id = row?.sumber_dana_id ?? sdDefault;
     item.kppn_id = row?.kppn_id ?? kppnDefault;
     item.peran = row?.peran ?? 'utama';
+    // Kosong = ikut otomatis; terisi hanya bila sebelumnya diganti manual.
+    item.satuan = row && row.satuan && row.satuan !== satuanAuto(row) ? row.satuan : '';
     faktorTampil.value = row ? Math.max(1, [1, 2, 3, 4].filter((i) => row[`f${i}_vol`]).length) : 1;
     editId.value = row ? row.id : `baru-${parent.id}`;
     nextTick(() => document.getElementById('item-uraian')?.focus());
@@ -279,12 +289,14 @@ const posisiBaru = computed(() => {
         <div v-if="aksi.length" class="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-brand-200 bg-brand-50 px-5 py-3">
             <p class="text-sm text-brand-900">
                 <template v-if="aksi.includes('ajukan')">Sudah selesai mengisi? Ajukan RAB ini ke atasan untuk disetujui.</template>
-                <template v-else-if="aksi.includes('setujui')">RAB ini menunggu keputusan Anda.</template>
+                <template v-else-if="aksi.includes('setujui')">RAB ini menunggu keputusan Anda.<span v-if="$page.props.auth.user.role === 'admin'"> Unit ini tidak punya Kabid/Kabag aktif, jadi Admin memutuskan sebagai pengganti.</span></template>
                 <template v-else-if="aksi.includes('terima')">RAB sudah disetujui atasan. Periksa, koreksi bila perlu, lalu terima atau kembalikan ke PIC.</template>
+                <template v-else-if="aksi.includes('buka')">RAB sudah diterima. Bila masih ada yang salah, buka kembali untuk dikoreksi Admin atau kembalikan ke PIC.</template>
                 <template v-else>RAB sedang menunggu persetujuan atasan.</template>
             </p>
             <div class="ms-auto flex gap-2">
                 <button v-if="aksi.includes('tarik')" class="btn-secondary" @click="bukaAlur('tarik')">Tarik kembali</button>
+                <button v-if="aksi.includes('buka')" class="btn-secondary" @click="bukaAlur('buka')">Buka kembali</button>
                 <button v-if="aksi.includes('kembalikan')" class="btn-danger" @click="bukaAlur('kembalikan')">Kembalikan</button>
                 <button v-if="aksi.includes('setujui')" class="btn-primary" @click="bukaAlur('setujui')">Setujui</button>
                 <button v-if="aksi.includes('terima')" class="btn-primary" @click="bukaAlur('terima')">Terima</button>
@@ -422,6 +434,10 @@ const posisiBaru = computed(() => {
                                                     <div>
                                                         <p class="text-[11px] font-semibold uppercase text-slate-400">Vol</p>
                                                         <p class="font-bold tabular-nums">{{ angka(pratinjau.vol) }}</p>
+                                                    </div>
+                                                    <div class="w-24 text-left">
+                                                        <p class="text-[11px] font-semibold uppercase text-slate-400" title="Kosongkan agar dibuat otomatis dari satuan faktor">Satuan hasil</p>
+                                                        <input v-model="item.satuan" maxlength="20" class="input !py-1 text-sm uppercase" :placeholder="satuanOtomatis || 'otomatis'" @input="item.satuan = item.satuan.toUpperCase()" />
                                                     </div>
                                                     <div>
                                                         <p class="text-[11px] font-semibold uppercase text-slate-400">Jumlah</p>

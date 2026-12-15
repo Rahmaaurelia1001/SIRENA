@@ -85,7 +85,19 @@ class PaguController extends Controller
             'bisaUbah' => $versi ? $this->pagu->bisaUbahItem($user, $versi, $unitDipilih) : false,
             'satuans' => Satuan::where('is_active', true)->orderBy('kode')->pluck('kode'),
             'isAdmin' => $user->isAdmin(),
+            // Bahan peringatan sebelum memulai/merevisi Pagu Kebutuhan.
+            'rabProses' => $user->isAdmin() && $ta ? $this->rabProses($ta) : null,
+            'rabBelumMasuk' => $user->isAdmin() && $ta && ($k = PaguVersi::terakhir($ta->id, 'kebutuhan'))
+                ? array_map('count', $this->pagu->rabBelumMasuk($ta, $k)) : null,
         ]);
+    }
+
+    /** Jumlah RAB per status yang belum diterima Umper. */
+    private function rabProses(TahunAnggaran $ta): array
+    {
+        return \App\Models\Rab::where('tahun_anggaran_id', $ta->id)->where('status', '!=', 'diterima')
+            ->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status')
+            ->mapWithKeys(fn ($n, $st) => [\App\Models\Rab::STATUS[$st] ?? $st => (int) $n])->all();
     }
 
     public function buat(Request $request): RedirectResponse
@@ -98,7 +110,12 @@ class PaguController extends Controller
         ]);
         $versi = $this->pagu->buatVersi(TahunAnggaran::current(), $data['tahap'], $request->user(), $data);
 
-        return redirect()->route('pagu.index', ['versi' => $versi->id])->with('success', "{$versi->tahap_label} {$versi->label} dibuat.");
+        $pesan = "{$versi->tahap_label} {$versi->label} dibuat.";
+        if ($r = $this->pagu->ringkasanSegar) {
+            $pesan .= " Dari RAB: {$r['baru']} RAB baru masuk, {$r['diperbarui']} diperbarui, {$r['dilepas']} dikeluarkan.";
+        }
+
+        return redirect()->route('pagu.index', ['versi' => $versi->id])->with('success', $pesan);
     }
 
     public function ubahVersi(Request $request, PaguVersi $versi): RedirectResponse

@@ -135,4 +135,37 @@ class AlurRabTest extends TestCase
         $this->actingAs($pimpinan)->get(route('rab.show', $this->rab))->assertOk();
         $this->actingAs($this->pic)->get(route('rekap.index'))->assertForbidden();
     }
+
+    public function test_admin_membuka_kembali_atau_mengembalikan_rab_diterima_sebelum_kebutuhan_ditetapkan(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->rab->update(['status' => 'diterima']);
+
+        $this->actingAs($admin)->get(route('rab.show', $this->rab))->assertInertia(fn ($p) => $p->where('aksi', ['kembalikan', 'buka']));
+        $this->post(route('rab.aksi', [$this->rab, 'buka']))->assertSessionHasNoErrors();
+        $this->assertSame('disetujui', $this->rab->fresh()->status);
+
+        $this->post(route('rab.aksi', [$this->rab, 'terima']));
+        $this->post(route('rab.aksi', [$this->rab, 'kembalikan']), ['catatan' => 'Akun perjalanan salah'])->assertSessionHasNoErrors();
+        $this->assertSame('dikembalikan', $this->rab->fresh()->status);
+
+        // Setelah Pagu Kebutuhan ditetapkan, RAB yang diterima terkunci.
+        $this->rab->update(['status' => 'diterima']);
+        \App\Models\PaguVersi::create(['tahun_anggaran_id' => $this->ta->id, 'tahap' => 'kebutuhan', 'nomor' => 1, 'label' => 'Awal', 'status' => 'final', 'dibuat_oleh' => $admin->id]);
+        $this->post(route('rab.aksi', [$this->rab, 'buka']))->assertForbidden();
+        $this->post(route('rab.aksi', [$this->rab, 'kembalikan']), ['catatan' => 'x'])->assertForbidden();
+    }
+
+    public function test_admin_memutuskan_bila_unit_tanpa_kabid_aktif(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->rab->update(['status' => 'diajukan']);
+
+        // Selama Kabid aktif ada, Admin tidak ikut memutuskan.
+        $this->actingAs($admin)->post(route('rab.aksi', [$this->rab, 'setujui']))->assertForbidden();
+
+        $this->kabid->update(['is_active' => false]);
+        $this->post(route('rab.aksi', [$this->rab, 'setujui']))->assertSessionHasNoErrors();
+        $this->assertSame('disetujui', $this->rab->fresh()->status);
+    }
 }

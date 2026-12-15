@@ -14,7 +14,9 @@ import { angka, hitungJumlah, hitungVolume, rupiah } from '@/rupiah';
 const props = defineProps({
     ta: Object, tahapList: Object, versis: Array, versi: Object, pembanding: Object, total: Number, totalLama: Number,
     ringkas: Array, units: Array, unitDipilih: Number, items: Array, bisaUbah: Boolean, satuans: Array, isAdmin: Boolean,
+    rabProses: Object, rabBelumMasuk: Object,
 });
+const jumlahProses = computed(() => Object.values(props.rabProses ?? {}).reduce((a, b) => a + b, 0));
 
 const tahapKeys = Object.keys(props.tahapList);
 const versiPerTahap = computed(() => Object.fromEntries(tahapKeys.map((t) => [t, props.versis.filter((v) => v.tahap === t)])));
@@ -275,6 +277,20 @@ const me = usePage().props.auth.user;
                         <template v-else-if="buatJenis === 'revisi'">Versi baru disalin dari versi terakhir tahap ini. Versi lama tetap tersimpan untuk perbandingan.</template>
                         <template v-else>Item disalin dari versi terakhir tahap sebelumnya. Nilainya bisa disesuaikan setelah dibuat.</template>
                     </p>
+                </div>
+                <div v-if="buatForm.tahap === 'kebutuhan' && buatJenis === 'revisi' && rabBelumMasuk" class="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
+                    <template v-if="rabBelumMasuk.baru || rabBelumMasuk.diperbarui || rabBelumMasuk.dilepas">
+                        Revisi ini juga mengambil perubahan RAB:
+                        <b>{{ rabBelumMasuk.baru }}</b> RAB baru diterima ikut masuk,
+                        <b>{{ rabBelumMasuk.diperbarui }}</b> RAB yang diterima ulang disalin ulang,
+                        <b>{{ rabBelumMasuk.dilepas }}</b> RAB yang dibuka kembali dikeluarkan.
+                    </template>
+                    <template v-else>Tidak ada RAB baru sejak versi terakhir. Isi revisi sama dengan versi terakhir.</template>
+                </div>
+                <div v-if="buatForm.tahap === 'kebutuhan' && jumlahProses" class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                    <b>Perhatian:</b> masih ada {{ jumlahProses }} RAB yang belum diterima Umper
+                    ({{ Object.entries(rabProses).map(([k, n]) => `${n} ${k}`).join(', ') }}). RAB itu tidak ikut masuk versi ini.
+                    Setelah diterima, buat revisi Pagu Kebutuhan agar ikut masuk.
                 </div>
                 <div class="grid grid-cols-2 gap-4">
                     <div>

@@ -22,6 +22,9 @@ use Illuminate\Validation\ValidationException;
  */
 class PaguService
 {
+    /** Ringkasan penyegaran dari RAB pada revisi Pagu Kebutuhan terakhir (untuk pesan ke Admin). */
+    public array $ringkasanSegar = [];
+
     public function buatVersi(TahunAnggaran $ta, string $tahap, User $user, array $data): PaguVersi
     {
         abort_unless(isset(PaguVersi::TAHAP[$tahap]), 422);
@@ -66,6 +69,9 @@ class PaguService
                     $this->salinDariRab($versi, $ta);
                 } else {
                     $this->salinDariVersi($versi, $sumber);
+                    if ($tahap === 'kebutuhan') {
+                        $this->segarkanDariRab($versi, $ta, $sumber);
+                    }
                 }
             });
 
@@ -78,16 +84,54 @@ class PaguService
         });
     }
 
-    private function salinDariRab(PaguVersi $versi, TahunAnggaran $ta): void
+    /**
+     * RAB yang statusnya Diterima tetapi belum masuk, atau diterima ulang setelah versi
+     * sumber dibuat, disalin ulang dari rinciannya. RAB yang sudah tidak berstatus Diterima
+     * (dibuka kembali/dikembalikan) dikeluarkan dari revisi.
+     */
+    public function rabBelumMasuk(TahunAnggaran $ta, ?PaguVersi $sumber): array
     {
-        $rabs = Rab::where('tahun_anggaran_id', $ta->id)->where('status', 'diterima')->pluck('id');
+        $diterima = Rab::where('tahun_anggaran_id', $ta->id)->where('status', 'diterima')->pluck('id');
+        if (! $sumber) {
+            return ['baru' => $diterima->all(), 'diperbarui' => [], 'dilepas' => []];
+        }
+        $diVersi = PaguItem::where('pagu_versi_id', $sumber->id)->whereNotNull('rab_id')->distinct()->pluck('rab_id');
+        $terimaUlang = \App\Models\RabLog::whereIn('rab_id', $diterima->intersect($diVersi))->where('aksi', 'terima')
+            ->where('created_at', '>', $sumber->created_at)->distinct()->pluck('rab_id');
+
+        return [
+            'baru' => $diterima->diff($diVersi)->values()->all(),
+            'diperbarui' => $terimaUlang->values()->all(),
+            'dilepas' => $diVersi->diff($diterima)->values()->all(),
+        ];
+    }
+
+    private function segarkanDariRab(PaguVersi $versi, TahunAnggaran $ta, PaguVersi $sumber): void
+    {
+        $r = $this->rabBelumMasuk($ta, $sumber);
+        $hapus = array_merge($r['diperbarui'], $r['dilepas']);
+        if ($hapus) {
+            PaguItem::where('pagu_versi_id', $versi->id)->whereIn('rab_id', $hapus)->delete();
+        }
+        $salin = array_merge($r['baru'], $r['diperbarui']);
+        if ($salin) {
+            $this->salinDariRab($versi, $ta, $salin);
+        }
+        $this->ringkasanSegar = array_map('count', $r);
+    }
+
+    private function salinDariRab(PaguVersi $versi, TahunAnggaran $ta, ?array $hanyaRab = null): void
+    {
+        $rabs = $hanyaRab !== null
+            ? collect($hanyaRab)
+            : Rab::where('tahun_anggaran_id', $ta->id)->where('status', 'diterima')->pluck('id');
         if ($rabs->isEmpty()) {
             throw ValidationException::withMessages(['versi' => 'Belum ada RAB yang diterima Umper.']);
         }
 
         $semua = RabRincian::whereIn('rab_id', $rabs)->with('rab:id,sub_komponen_id,unit_id')->orderBy('rab_id')->orderBy('urutan')->orderBy('id')->get();
         $byId = $semua->keyBy('id');
-        $urutan = 0;
+        $urutan = (int) PaguItem::where('pagu_versi_id', $versi->id)->max('urutan');
         $rows = [];
 
         foreach ($semua->where('jenis', 'item') as $r) {

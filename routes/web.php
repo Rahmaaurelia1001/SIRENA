@@ -46,7 +46,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/rab/{rab}/lampiran/{lampiran}', [RabPendukungController::class, 'lampiranHapus'])->name('rab.lampiran.destroy');
     Route::post('/rab/{rab}/salin', [RabPendukungController::class, 'salin'])->name('rab.salin');
     Route::post('/notifikasi/baca', [RabPendukungController::class, 'notifikasiBaca'])->name('notifikasi.baca');
-    Route::post('/rab/{rab}/{aksi}', [PersetujuanController::class, 'aksi'])->whereIn('aksi', ['ajukan', 'tarik', 'setujui', 'kembalikan', 'terima'])->name('rab.aksi');
+    Route::post('/rab/{rab}/{aksi}', [PersetujuanController::class, 'aksi'])->whereIn('aksi', ['ajukan', 'tarik', 'setujui', 'kembalikan', 'terima', 'buka'])->name('rab.aksi');
     Route::get('/persetujuan', [PersetujuanController::class, 'index'])->middleware('role:kabid')->name('persetujuan.index');
     Route::get('/pemeriksaan', [PemeriksaanController::class, 'index'])->middleware('role:admin')->name('pemeriksaan.index');
     Route::get('/rekap', [PemeriksaanController::class, 'rekap'])->middleware('role:admin,pimpinan')->name('rekap.index');
