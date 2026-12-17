@@ -117,6 +117,9 @@ class LaporanData
             'kelompok' => $i->kelompok,
             'uraian' => $i->uraian,
             'faktor' => collect([1, 2, 3, 4])->filter(fn ($n) => $i->{"f{$n}_sat"})->map(fn ($n) => self::angka($i->{"f{$n}_vol"}).' '.$i->{"f{$n}_sat"})->implode(' x '),
+            // Faktor terpisah [[vol, sat], ...] untuk kolom Rincian per faktor seperti format RAB Excel.
+            'f' => collect([1, 2, 3, 4])->filter(fn ($n) => $i->{"f{$n}_sat"} || $i->{"f{$n}_vol"})
+                ->map(fn ($n) => [(float) $i->{"f{$n}_vol"}, (string) $i->{"f{$n}_sat"}])->values()->all(),
             'volume' => (float) $i->volume,
             'satuan' => $i->satuan,
             'harga_satuan' => (int) $i->harga_satuan,

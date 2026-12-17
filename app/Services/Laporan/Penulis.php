@@ -53,6 +53,19 @@ class Penulis
                 $ws->setCellValue($c.$r, $k['label']);
                 $ws->getColumnDimension($c)->setWidth($k['lebar']);
             }
+            // Label kosong menyatu dengan kolom sebelumnya (mis. Rincian per faktor).
+            $mulai = null;
+            foreach ($t->kolom as $i => $k) {
+                if ($k['label'] !== '' && $mulai !== null && $i - 1 > $mulai) {
+                    $ws->mergeCells(Coordinate::stringFromColumnIndex($mulai + 1).$r.':'.Coordinate::stringFromColumnIndex($i).$r);
+                }
+                if ($k['label'] !== '') {
+                    $mulai = $i;
+                }
+            }
+            if ($mulai !== null && $n - 1 > $mulai) {
+                $ws->mergeCells(Coordinate::stringFromColumnIndex($mulai + 1).$r.':'.$akhir.$r);
+            }
             $head = "A{$r}:{$akhir}{$r}";
             $ws->getStyle($head)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('0F3F36');
             $ws->getStyle($head)->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');

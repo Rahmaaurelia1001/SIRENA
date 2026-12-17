@@ -35,7 +35,13 @@
         @foreach ($t->keterangan as $k)<p class="ket">{{ $k }}</p>@endforeach
 
         <table class="d">
-            <thead><tr>@foreach ($t->kolom as $k)<th>{{ $k['label'] }}</th>@endforeach</tr></thead>
+            @php
+                $kepala = [];
+                foreach ($t->kolom as $k) {
+                    if ($k['label'] === '' && $kepala) { $kepala[count($kepala) - 1]['span']++; } else { $kepala[] = ['label' => $k['label'], 'span' => 1]; }
+                }
+            @endphp
+            <thead><tr>@foreach ($kepala as $h)<th @if ($h['span'] > 1) colspan="{{ $h['span'] }}" @endif>{{ $h['label'] }}</th>@endforeach</tr></thead>
             <tbody>
                 @foreach ($t->baris as $b)
                     @php [$warna, $tebal] = $gaya[$b['gaya']] ?? [null, false]; $total = $b['gaya'] === 'total'; @endphp

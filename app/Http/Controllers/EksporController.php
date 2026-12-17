@@ -127,7 +127,9 @@ class EksporController extends Controller
             foreach ($anak[$pid] ?? [] as $x) {
                 $faktor = collect([1, 2, 3, 4])->filter(fn ($i) => $x->{"f{$i}_vol"})
                     ->map(fn ($i) => rtrim(rtrim(number_format($x->{"f{$i}_vol"}, 2, ',', '.'), '0'), ',').' '.$x->{"f{$i}_sat"})->implode(' x ');
-                $baris[] = ['row' => $x, 'depth' => $depth, 'faktor' => $faktor, 'no' => $x->jenis === 'item' ? ++$no : null];
+                $f = collect([1, 2, 3, 4])->filter(fn ($i) => $x->{"f{$i}_vol"})
+                    ->map(fn ($i) => [rtrim(rtrim(number_format($x->{"f{$i}_vol"}, 2, ',', '.'), '0'), ','), $x->{"f{$i}_sat"}])->values()->all();
+                $baris[] = ['row' => $x, 'depth' => $depth, 'faktor' => $faktor, 'f' => $f, 'no' => $x->jenis === 'item' ? ++$no : null];
                 $walk($x->id, $depth + 1);
             }
         };
@@ -141,6 +143,7 @@ class EksporController extends Controller
             'jalur' => $rab->subKomponen->jalur(),
             'levels' => KodeAnggaran::LEVELS,
             'baris' => $baris,
+            'nf' => max(1, collect($baris)->max(fn ($b) => count($b['f']))),
             'sd' => SumberDana::pluck('kode', 'id'),
             'pic' => $logAju?->user ?? User::find($rab->created_by),
             'penyetuju' => $logSetuju?->user,

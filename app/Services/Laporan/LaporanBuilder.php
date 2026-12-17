@@ -188,18 +188,20 @@ class LaporanBuilder
     public function semua(Collection $items, string $judul, array $ket): Tabel
     {
         $t = new Tabel('Semua Data', $judul, $ket);
-        $t->kolom('Kode lengkap', 'kode', 22)->kolom('Sub komponen', 'teks', 30)->kolom('Unit', 'teks', 8)->kolom('Akun', 'kode', 9)->kolom('Uraian', 'teks', 40)
-            ->kolom('Rincian volume', 'teks', 18)->kolom('Vol', 'desimal', 8)->kolom('Sat', 'teks', 7)->kolom('Harga Satuan', 'angka', 14)->kolom('Jumlah', 'angka', 16)
+        $nf = $this->jumlahFaktor($items);
+        $t->kolom('Kode lengkap', 'kode', 22)->kolom('Sub komponen', 'teks', 30)->kolom('Unit', 'teks', 8)->kolom('Akun', 'kode', 9)->kolom('Uraian', 'teks', 40);
+        $this->kolomFaktor($t, $nf);
+        $t->kolom('Vol', 'desimal', 8)->kolom('Sat', 'teks', 7)->kolom('Harga Satuan', 'angka', 14)->kolom('Jumlah', 'angka', 16)
             ->kolom('Jenis', 'teks', 9)->kolom('SD', 'teks', 6)->kolom('KPPN', 'teks', 6)->kolom('U/P', 'teks', 5);
         foreach ($items->sortBy(fn ($i) => [$this->d->kode[$i['sub_komponen_id']]->urutan ?? 0, $this->d->akun[$i['akun_id']]->kode]) as $i) {
             $t->baris([
                 $this->d->kodeLengkap($i['sub_komponen_id']), $this->d->kode[$i['sub_komponen_id']]->uraian ?? '', $this->d->unit[$i['unit_id']]->kode ?? '',
-                $this->d->akun[$i['akun_id']]->kode, ($i['kelompok'] ? $i['kelompok'].' / ' : '').$i['uraian'], $i['faktor'], $i['volume'], $i['satuan'],
+                $this->d->akun[$i['akun_id']]->kode, ($i['kelompok'] ? $i['kelompok'].' / ' : '').$i['uraian'], ...$this->selFaktor($i, $nf), $i['volume'], $i['satuan'],
                 $i['harga_satuan'], $i['jumlah'], $this->d->jenis[$i['jenis_belanja_id']]->nama ?? '', $this->d->sd[$i['sumber_dana_id']] ?? '', $this->d->kppn[$i['kppn_id']] ?? '',
                 ['utama' => 'U', 'pendukung' => 'P'][$i['peran'] ?? ''] ?? '',
             ], 'item');
         }
-        $t->baris(['', 'JUMLAH', '', '', '', '', null, '', null, $items->sum('jumlah'), '', '', '', ''], 'total');
+        $t->baris(['', 'JUMLAH', '', '', '', ...$this->selFaktor(null, $nf), null, '', null, $items->sum('jumlah'), '', '', '', ''], 'total');
 
         return $t;
     }
@@ -267,22 +269,57 @@ class LaporanBuilder
                     collect($this->d->jalur($sid))->map(fn ($n) => KodeAnggaran::LEVELS[$n->level].' '.$n->kode.' '.$n->uraian)->all(),
                     ['Unit: '.$unit->label()]
                 ));
-                $t->kolom('Akun', 'kode', 9)->kolom('Uraian', 'teks', 48)->kolom('Rincian volume', 'teks', 22)->kolom('Vol', 'desimal', 8)->kolom('Sat', 'teks', 7)
-                    ->kolom('Harga Satuan', 'angka', 14)->kolom('Jumlah', 'angka', 16)->kolom('SD', 'teks', 6);
+                $nf = $this->jumlahFaktor($gs);
+                $t->kolom('Akun', 'kode', 9)->kolom('Uraian', 'teks', 44);
+                $this->kolomFaktor($t, $nf);
+                $t->kolom('Vol', 'desimal', 8)->kolom('Sat', 'teks', 7)->kolom('Harga Satuan', 'angka', 14)->kolom('Jumlah', 'angka', 16)->kolom('SD', 'teks', 6);
+                $kosong = $this->selFaktor(null, $nf);
                 foreach ($gs->groupBy('akun_id') as $aid => $ga) {
                     $a = $this->d->akun[$aid];
-                    $t->baris([$a->kode, $a->uraian, '', null, '', null, $ga->sum('jumlah'), ''], 'akun');
+                    $t->baris([$a->kode, $a->uraian, ...$kosong, null, '', null, $ga->sum('jumlah'), ''], 'akun');
                     foreach ($ga as $i) {
-                        $t->baris(['', '- '.($i['kelompok'] ? $i['kelompok'].' / ' : '').$i['uraian'], $i['faktor'], $i['volume'], $i['satuan'], $i['harga_satuan'], $i['jumlah'], $this->d->sd[$i['sumber_dana_id']] ?? ''], 'item');
+                        $t->baris(['', '- '.($i['kelompok'] ? $i['kelompok'].' / ' : '').$i['uraian'], ...$this->selFaktor($i, $nf), $i['volume'], $i['satuan'], $i['harga_satuan'], $i['jumlah'], $this->d->sd[$i['sumber_dana_id']] ?? ''], 'item');
                     }
                 }
-                $t->baris(['', 'JUMLAH', '', null, '', null, $gs->sum('jumlah'), ''], 'total');
+                $t->baris(['', 'JUMLAH', ...$kosong, null, '', null, $gs->sum('jumlah'), ''], 'total');
                 $t->ttd = $ttd;
                 $out[] = $t;
             }
         }
 
         return $out ?: [tap(new Tabel('RAB', 'RAB per unit', $ket), fn ($t) => $t->kolom('Keterangan')->baris(['Tidak ada data untuk filter ini.']))];
+    }
+
+    /** Banyak faktor terbanyak yang dipakai item (minimal 1), agar kolom tidak berlebih. */
+    private function jumlahFaktor(Collection $items): int
+    {
+        return max(1, (int) $items->max(fn ($i) => count($i['f'] ?? [])));
+    }
+
+    /** Kolom Rincian: vol | sat | x | vol | sat ... seperti format RAB Excel. */
+    private function kolomFaktor(Tabel $t, int $n): void
+    {
+        for ($k = 1; $k <= $n; $k++) {
+            if ($k > 1) {
+                $t->kolom('', 'teks', 2);
+            }
+            $t->kolom($k === 1 ? 'Rincian' : '', 'desimal', 6)->kolom('', 'teks', 7);
+        }
+    }
+
+    private function selFaktor(?array $i, int $n): array
+    {
+        $out = [];
+        $f = $i['f'] ?? [];
+        for ($k = 0; $k < $n; $k++) {
+            if ($k > 0) {
+                $out[] = isset($f[$k]) ? 'x' : '';
+            }
+            $out[] = isset($f[$k]) ? $f[$k][0] : null;
+            $out[] = $f[$k][1] ?? '';
+        }
+
+        return $out;
     }
 
     private function penandatangan($unit): array
